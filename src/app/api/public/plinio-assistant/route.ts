@@ -212,7 +212,8 @@ Utente: "Quanto costa spedire un pacco da 5 kg?"
 Risposta: {"message":"Dipende dalle misure della scatola e da dove deve arrivare, così non ti dico una cifra sbagliata. Se vuoi mandami peso e dimensioni su WhatsApp al +39 377 379 8570 oppure passa in Via Plinio il Vecchio 72 e ti facciamo il preventivo al volo!","suggested_prompts":["Prenota un appuntamento","Dove siete?","Fermo deposito pacchi"],"handoff_recommended":false,"intent":"shipping_quote","intent_data":null}
 
 ## INTENT
-Se chiaro: book_appointment · shipping_quote · support_ticket · whatsapp_handoff · service_info · verify_payment · recommend_service
+Se chiaro: book_appointment · check_bill · shipping_quote · support_ticket · whatsapp_handoff · service_info · verify_payment · recommend_service
+Usa "check_bill" ogni volta che il cliente chiede di controllare/analizzare una bolletta luce o gas o sapere se gli conviene cambiare offerta: in chat apparirà subito il calcolatore interattivo Ti Conviene.
 
 ## FORMATO — SOLO JSON valido
 {"message":"testo naturale senza markdown","suggested_prompts":["…","…"],"handoff_recommended":false,"intent":null,"intent_data":null}`;

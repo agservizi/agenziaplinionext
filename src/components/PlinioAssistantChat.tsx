@@ -9,6 +9,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import InChatBookingCard from "@/components/InChatBookingCard";
+import InChatTiConvieneCard from "@/components/InChatTiConvieneCard";
 import {
   clientFallbackReply,
   includesAny,
@@ -206,6 +207,7 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
   const [handoffData, setHandoffData] = useState<{ show: boolean; whatsappLink: string } | null>(null);
   const [bookingFlowOpen, setBookingFlowOpen] = useState(false);
   const [bookingInitialService, setBookingInitialService] = useState("Consulenza telefonia");
+  const [tiConvieneFlowOpen, setTiConvieneFlowOpen] = useState(false);
   const [, setTimestampTick] = useState(() => Date.now());
 
   const messagesViewportRef = useRef<HTMLDivElement | null>(null);
@@ -266,7 +268,7 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     const viewport = messagesViewportRef.current;
     if (!viewport) return;
     viewport.scrollTop = viewport.scrollHeight;
-  }, [open, messages, loading, bookingFlowOpen]);
+  }, [open, messages, loading, bookingFlowOpen, tiConvieneFlowOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -365,8 +367,12 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
       }
 
       if (payload.intent === "book_appointment") {
+        setTiConvieneFlowOpen(false);
         setBookingInitialService(inferBookingServiceFromContext(nextMessages, reply));
         setBookingFlowOpen(true);
+      } else if (payload.intent === "check_bill") {
+        setBookingFlowOpen(false);
+        setTiConvieneFlowOpen(true);
       }
 
       setMessages((prev) => [...prev, makeChatMessage("assistant", reply)]);
@@ -400,6 +406,7 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     setMessages([defaultWelcomeMessage]);
     setHandoffData(null);
     setBookingFlowOpen(false);
+    setTiConvieneFlowOpen(false);
   }
 
   function formatConfirmedBookingDate(iso: string) {
@@ -620,6 +627,21 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                 </motion.div>
               ) : null}
 
+              {tiConvieneFlowOpen ? (
+                <InChatTiConvieneCard
+                  onCancel={() => setTiConvieneFlowOpen(false)}
+                  onBookEnergy={(summaryText) => {
+                    setTiConvieneFlowOpen(false);
+                    setMessages((prev) => [
+                      ...prev,
+                      makeChatMessage("assistant", `${summaryText} Scegli giorno e orario qui sotto per completare in sede.`),
+                    ]);
+                    setBookingInitialService("Consulenza energia");
+                    setBookingFlowOpen(true);
+                  }}
+                />
+              ) : null}
+
               {bookingFlowOpen ? (
                 <InChatBookingCard
                   key={bookingInitialService}
@@ -656,8 +678,20 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                       onClick={() => {
                         const normalized = normalize(prompt);
                         if (normalized.includes("prenota") && normalized.includes("appuntamento")) {
+                          setTiConvieneFlowOpen(false);
                           setBookingInitialService(inferBookingServiceFromContext(messages));
                           setBookingFlowOpen(true);
+                          return;
+                        }
+                        if (
+                          normalized.includes("bollett") &&
+                          (normalized.includes("controll") ||
+                            normalized.includes("analizz") ||
+                            normalized.includes("verific") ||
+                            normalized.includes("conviene"))
+                        ) {
+                          setBookingFlowOpen(false);
+                          setTiConvieneFlowOpen(true);
                           return;
                         }
                         void sendMessage(prompt);
