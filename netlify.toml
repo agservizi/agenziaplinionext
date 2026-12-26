@@ -6,5 +6,8 @@
   NODE_VERSION = "22"
   NPM_FLAGS = "--legacy-peer-deps"
 
+[functions]
+  included_files = ["node_modules/next/dist/compiled/**"]
+
 [[plugins]]
   package = "@netlify/plugin-nextjs"
