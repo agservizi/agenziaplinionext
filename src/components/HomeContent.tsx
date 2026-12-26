@@ -10,6 +10,7 @@ import ClientAreaInteractiveHero from "./ClientAreaInteractiveHero";
 import HomeSendSection from "./HomeSendSection";
 import QuickIntentBar from "./QuickIntentBar";
 import LocalPresenceSection from "./LocalPresenceSection";
+import HomeLiveDeskSection from "./servizi/live/HomeLiveDeskSection";
 import { values } from "@/lib/site-data";
 import { TextReveal } from "@/components/motion/TextReveal";
 import { FadeUp } from "@/components/motion/FadeUp";
@@ -291,6 +292,11 @@ export default function HomeContent() {
         </Container>
         <HomeReviews />
       </section>
+
+      {/* ═══════════════════════════════════════
+          SPORTELLO LIVE · GESTIIO & DROPPOINT
+      ═══════════════════════════════════════ */}
+      <HomeLiveDeskSection />
 
       {/* ═══════════════════════════════════════
           SEDE FISICA, ORARI LIVE & CONTATTO DIRETTO

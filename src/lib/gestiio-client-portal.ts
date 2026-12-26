@@ -272,6 +272,16 @@ export async function gestiioCatalogTelefoniaOfferte() {
   return data.offerte || [];
 }
 
+export async function gestiioBrtTrack(tracking: string) {
+  const qs = new URLSearchParams({ tracking: tracking.trim() });
+  return gestiioFetch<{
+    success?: boolean;
+    data?: Record<string, unknown>;
+    shipment?: Record<string, unknown>;
+    message?: string;
+  }>(`/brt/track?${qs.toString()}`);
+}
+
 
 
 

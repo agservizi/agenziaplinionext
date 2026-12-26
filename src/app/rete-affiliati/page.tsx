@@ -1,4 +1,5 @@
 import ReteAffiliatiContent from "@/components/ReteAffiliatiContent";
+import LiveAffiliateRatesSection from "@/components/servizi/live/LiveAffiliateRatesSection";
 import BreadcrumbJsonLd from "@/components/seo/BreadcrumbJsonLd";
 import { buildMetadata } from "@/lib/seo";
 import { fetchPublicStores } from "@/lib/store-locator";
@@ -20,6 +21,7 @@ export default async function ReteAffiliatiPage() {
   return (
     <>
       <ReteAffiliatiContent initialStores={stores} />
+      <LiveAffiliateRatesSection />
       <BreadcrumbJsonLd items={[{ name: "Rete Affiliati", href: "/rete-affiliati" }]} />
     </>
   );

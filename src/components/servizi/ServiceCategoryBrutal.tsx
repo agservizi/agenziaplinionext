@@ -3,6 +3,7 @@
  * API: none. Schema: CategoryServiceLink { title, description, href }.
  * User: "tutte le sotto pagine dei /servizi devono essere ridisegnate, sono troppo semplici e ai slop"
  */
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { BrutalCta } from "@/components/servizi/ServiceDetailBrutal";
 
@@ -21,6 +22,7 @@ export type ServiceCategoryBrutalProps = {
   items: CategoryServiceLink[];
   verb?: string;
   steps?: Array<{ title: string; text: string }>;
+  children?: ReactNode;
 };
 
 function ArrowIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -46,6 +48,7 @@ export default function ServiceCategoryBrutal({
   items,
   verb = "Scegli il servizio. Entra nella scheda.",
   steps,
+  children,
 }: ServiceCategoryBrutalProps) {
   return (
     <div className="bg-[var(--paper)] text-[var(--ink)]">
@@ -89,6 +92,8 @@ export default function ServiceCategoryBrutal({
           </p>
         </aside>
       </section>
+
+      {children}
 
       <section className="border-b border-[var(--ink)]/10">
         <div className="mx-auto max-w-[1400px] px-6 py-10 sm:px-10">

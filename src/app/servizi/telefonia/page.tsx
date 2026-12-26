@@ -5,6 +5,7 @@
  */
 import BreadcrumbJsonLd from "@/components/seo/BreadcrumbJsonLd";
 import ServiceCategoryBrutal from "@/components/servizi/ServiceCategoryBrutal";
+import LiveTelefoniaCatalogSection from "@/components/servizi/live/LiveTelefoniaCatalogSection";
 import { serviceCategories } from "@/lib/site-data";
 import { buildMetadata } from "@/lib/seo";
 import { getCmsPhoneServices } from "@/lib/cms/server";
@@ -52,7 +53,9 @@ export default function Page() {
           { title: "Prepariamo i dati", text: "Controlliamo documenti e riferimenti insieme." },
           { title: "Chiudiamo la pratica", text: "Esci con conferma chiara, senza giri." },
         ]}
-      />
+      >
+        <LiveTelefoniaCatalogSection />
+      </ServiceCategoryBrutal>
     </>
   );
 }
