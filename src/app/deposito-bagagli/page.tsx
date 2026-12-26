@@ -23,7 +23,7 @@ export function generateMetadata() {
 export default function DepositoBagagliPage() {
   return (
     <>
-      <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <Suspense fallback={<div className="min-h-[50vh] bg-[var(--paper)]" />}>
         <DepositoBookingClient />
       </Suspense>
       <BreadcrumbJsonLd

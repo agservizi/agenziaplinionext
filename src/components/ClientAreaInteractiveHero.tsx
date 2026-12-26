@@ -43,9 +43,9 @@ export default function ClientAreaInteractiveHero() {
             transition={{ duration: 0.45, delay: reduceMotion ? 0 : 0.05, ease: EASE }}
             className="display-type mt-4 max-w-xl text-[clamp(2.4rem,5vw,4rem)] leading-[0.95]"
           >
-            AG SERVIZI
+            Le tue pratiche online
             <span className="mt-2 block text-[0.55em] font-normal tracking-normal text-[var(--ink)]/55">
-              pratiche online, senza salti in sede
+              senza dover passare due volte in negozio
             </span>
           </motion.h2>
           <motion.p
@@ -55,8 +55,7 @@ export default function ClientAreaInteractiveHero() {
             transition={{ duration: 0.4, delay: reduceMotion ? 0 : 0.1, ease: EASE }}
             className="mt-5 max-w-md text-sm leading-relaxed text-[var(--ink)]/55 md:text-base"
           >
-            Telefonia, energia, SEND, visure, CAF, locker e deposito: apri la pratica
-            dall&apos;account, paga se serve e segui lo stato. 
+            Se preferisci mandare i documenti da casa o controllare a che punto è una spedizione, una visura o un modulo CAF, entri qui con il tuo account e segui tutto passo passo.
           </motion.p>
 
           <motion.div

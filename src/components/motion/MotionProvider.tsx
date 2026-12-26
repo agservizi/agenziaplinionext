@@ -2,14 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { createLenisBridge } from "@/lib/motion/lenis-bridge";
-import { registerGsapPlugins, ScrollTrigger } from "@/lib/motion/gsap";
-import {
-  captureViewFlip,
-  mountScrollOrchestrator,
-  playViewFlip,
-  refreshScrollMotion,
-} from "@/lib/motion/scroll-orchestrator";
 import {
   prefersReducedMotion,
   supportsFinePointer,
@@ -20,45 +12,90 @@ type MotionProviderProps = {
   onScrollRefresh?: () => void;
 };
 
+const GSAP_SELECTOR =
+  "[data-gsap-reveal], [data-gsap-stack], [data-gsap-horizontal], [data-gsap-pin], [data-gsap-text-split], [data-gsap-chars], [data-gsap-scale], [data-gsap-draw], [data-gsap-parallax], [data-gsap-scrub], [data-gsap-marquee], [data-gsap-scramble], [data-gsap-progress], [data-gsap-hero], [data-gsap-stagger]";
+
 export default function MotionProvider({
   children,
   onScrollRefresh,
 }: MotionProviderProps) {
   const pathname = usePathname();
-  const flipState = useRef<ReturnType<typeof captureViewFlip> | null>(null);
+  const flipState = useRef<unknown>(null);
 
   useLayoutEffect(() => {
-    registerGsapPlugins();
     if (prefersReducedMotion()) return;
-    if (flipState.current) {
-      playViewFlip(flipState.current);
-    }
-    flipState.current = captureViewFlip();
+    if (!document.querySelector("[data-flip-share], [data-gsap-flip]")) return;
+
+    let cancelled = false;
+    void (async () => {
+      const [{ registerGsapPlugins }, { captureViewFlip, playViewFlip }] =
+        await Promise.all([
+          import("@/lib/motion/gsap"),
+          import("@/lib/motion/scroll-orchestrator"),
+        ]);
+      if (cancelled) return;
+      registerGsapPlugins();
+      if (flipState.current) {
+        playViewFlip(flipState.current as Parameters<typeof playViewFlip>[0]);
+      }
+      flipState.current = captureViewFlip();
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [pathname]);
 
   useEffect(() => {
-    registerGsapPlugins();
     if (prefersReducedMotion()) return;
+    if (!document.querySelector(GSAP_SELECTOR)) return;
 
-    const lenisHandle = supportsFinePointer() ? createLenisBridge() : null;
-    const revertOrchestrator = mountScrollOrchestrator();
+    let disposed = false;
+    let lenisHandle: { destroy: () => void } | null = null;
+    let revertOrchestrator: (() => void) | null = null;
+    let refreshTimers: number[] = [];
+    let onResize: (() => void) | null = null;
+    let killTriggers: (() => void) | null = null;
 
-    const refreshTimers = [
-      window.setTimeout(refreshScrollMotion, 300),
-      window.setTimeout(refreshScrollMotion, 1400),
-    ];
+    void (async () => {
+      const [
+        { createLenisBridge },
+        { registerGsapPlugins, ScrollTrigger },
+        { mountScrollOrchestrator, refreshScrollMotion },
+      ] = await Promise.all([
+        import("@/lib/motion/lenis-bridge"),
+        import("@/lib/motion/gsap"),
+        import("@/lib/motion/scroll-orchestrator"),
+      ]);
 
-    const onResize = () => refreshScrollMotion();
-    window.addEventListener("resize", onResize);
-    onScrollRefresh?.();
-    refreshScrollMotion();
+      if (disposed) return;
+
+      registerGsapPlugins();
+      lenisHandle = supportsFinePointer() ? createLenisBridge() : null;
+      revertOrchestrator = mountScrollOrchestrator();
+
+      refreshTimers = [
+        window.setTimeout(refreshScrollMotion, 300),
+        window.setTimeout(refreshScrollMotion, 1400),
+      ];
+
+      onResize = () => refreshScrollMotion();
+      window.addEventListener("resize", onResize);
+      onScrollRefresh?.();
+      refreshScrollMotion();
+
+      killTriggers = () => {
+        ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+      };
+    })();
 
     return () => {
+      disposed = true;
       refreshTimers.forEach(clearTimeout);
-      window.removeEventListener("resize", onResize);
-      revertOrchestrator();
+      if (onResize) window.removeEventListener("resize", onResize);
+      revertOrchestrator?.();
       lenisHandle?.destroy();
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+      killTriggers?.();
     };
   }, [pathname, onScrollRefresh]);
 

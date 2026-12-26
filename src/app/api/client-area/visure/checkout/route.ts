@@ -7,15 +7,19 @@ import {
   supportedVisuraServices,
   type SupportedVisuraService,
 } from "@/lib/openapi-visure";
-import { resolveDatabaseVisuraPrice } from "@/lib/visure-pricing-engine";
+import {
+  fetchGestiioVisureListino,
+  resolveGestiioListinoPrice,
+} from "@/lib/gestiio-listini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
  * Callers: OpenApiVisureWorkspace checkout submit.
- * Schema: { url, amountCents, priceLabel, message }. Replaces PHP checkout rewrite.
- * User: /area-clienti/visure Servizio visure non disponibile.
+ * API: POST → Stripe Checkout URL. Schema: { url, amountCents, priceLabel, message }.
+ * Price source: Gestiio listino (same as /api/public/visure-pricing) — not MySQL.
+ * Follow-up after review 67aa615b: fix display≠charged mismatch.
  */
 export async function POST(request: Request) {
   if (!isStripeConfigured()) {
@@ -42,19 +46,28 @@ export async function POST(request: Request) {
   }
 
   try {
-    const price = await resolveDatabaseVisuraPrice(serviceType);
+    const rule = await resolveGestiioListinoPrice(
+      await fetchGestiioVisureListino(),
+      serviceType,
+    );
+    const amountCents = Math.round(Number(rule.priceEUR) * 100);
+    if (!Number.isFinite(amountCents) || amountCents < 50) {
+      throw new Error("Importo visura non valido nel listino Gestiio.");
+    }
+
     const origin = new URL(request.url).origin;
     const checkout = await createStripeCheckoutSession({
-      amountCents: price.amountCents,
+      amountCents,
       customerEmail: email,
-      description: `${price.label} • ${serviceType}`,
+      description: `${rule.label} • ${serviceType}`,
       successUrl: `${origin}/area-clienti/visure/conferma-pagamento?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/area-clienti/visure?visura_checkout=cancel`,
-      invoiceDescription: `${price.label} per ${customerName}`,
+      invoiceDescription: `${rule.label} per ${customerName}`,
       metadata: {
         service_type: serviceType,
-        price_label: price.label,
+        price_label: rule.label,
         customer_name: customerName,
+        price_source: "gestiio",
       },
     });
 
@@ -64,8 +77,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       url: checkout.url,
-      amountCents: price.amountCents,
-      priceLabel: price.label,
+      amountCents,
+      priceLabel: rule.label,
       message: "Reindirizzamento a Stripe per completare il pagamento della visura.",
     });
   } catch (error) {

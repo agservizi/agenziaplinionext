@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import Container from "@/components/Container";
 import Reveal from "@/components/ui/Reveal";
-import SectionHeading from "@/components/SectionHeading";
 import { googleReviews as reviews } from "@/lib/google-reviews";
 /* Callers: HomeContent. Trust CTAs → /recensioni + /lascia-un-feedback. User: link trust. */
 
@@ -103,23 +102,8 @@ export default function HomeReviews() {
   }
 
   return (
-    <section className="relative overflow-hidden py-16 md:py-24">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 top-10 h-72 w-72 rounded-full bg-amber-300/6 blur-3xl" />
-        <div className="absolute -right-32 bottom-10 h-72 w-72 rounded-full bg-cyan-400/6 blur-3xl" />
-      </div>
-
-      <Container className="relative z-10 space-y-10">
-        <Reveal>
-          <SectionHeading
-            eyebrow="Recensioni clienti"
-            title="Cosa dicono di noi"
-            description="Le recensioni dei clienti che passano in agenzia. Tutte verificate su Google."
-            tone="dark"
-            align="center"
-          />
-        </Reveal>
-
+    <div className="relative overflow-hidden py-6 md:py-10">
+      <Container className="relative z-10 space-y-8">
         {/* Rating summary */}
         <Reveal delay={0.05}>
           <div className="mx-auto flex max-w-xs flex-col items-center gap-2 text-center">
@@ -162,9 +146,9 @@ export default function HomeReviews() {
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[var(--ink)]">{review.name}</p>
-                      <p className="flex items-center gap-1 text-xs text-[var(--ink)]/40">
+                      <p className="flex items-center gap-1 text-xs text-[var(--ink)]/45">
                         <GoogleLogo />
-                        Google
+                        <span>Google{review.date ? ` · ${review.date}` : ""}</span>
                       </p>
                     </div>
                   </div>
@@ -237,6 +221,6 @@ export default function HomeReviews() {
           </div>
         </Reveal>
       </Container>
-    </section>
+    </div>
   );
 }

@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import GlobalParallaxLayer from "@/components/GlobalParallaxLayer";
 import PlatformFooter from "@/components/PlatformFooter";
 import MotionProvider from "@/components/motion/MotionProvider";
 import ViewTransitionsShell from "@/components/motion/ViewTransitionsShell";
@@ -35,11 +34,14 @@ export default function AppShell({
   const [clientUserLabel, setClientUserLabel] = useState("");
 
   useEffect(() => {
-    if (!(isClientRoute && pathname !== "/login")) {
-      setClientUserLabel("");
-      return;
-    }
-    setClientUserLabel(readClientPortalTokenPayload()?.username || "");
+    const nextLabel =
+      isClientRoute && pathname !== "/login"
+        ? readClientPortalTokenPayload()?.username || ""
+        : "";
+    const timer = window.setTimeout(() => {
+      setClientUserLabel(nextLabel);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isClientRoute, pathname]);
 
   useEffect(() => {
@@ -76,8 +78,8 @@ export default function AppShell({
       aria-label="Torna in cima"
       className="fixed right-5 bottom-24 z-40 group sm:right-6 sm:bottom-28"
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/80 shadow-lg shadow-slate-900/10 backdrop-blur-xl transition-all duration-300 group-hover:-translate-y-1 group-hover:border-[#5E0ED7]/30 group-hover:shadow-xl group-hover:shadow-[#5E0ED7]/15">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 text-slate-500 transition-colors duration-300 group-hover:text-[#5E0ED7]" fill="none" aria-hidden="true">
+      <span className="flex h-11 w-11 items-center justify-center border border-[var(--ink)]/25 bg-[var(--paper)] text-[var(--ink)] transition-colors duration-200 group-hover:border-[#5E0ED7] group-hover:bg-[#5E0ED7] group-hover:text-white">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
           <path
             d="M12 18V6M12 6l-5 5M12 6l5 5"
             stroke="currentColor"
@@ -207,7 +209,6 @@ export default function AppShell({
       <MotionProvider>
         <div className="flex min-h-screen flex-col">
           <Header />
-          <GlobalParallaxLayer />
           <main id="main-content" className="relative z-10 flex-1 bg-[var(--paper)] text-[var(--ink)]">
             {children}
           </main>

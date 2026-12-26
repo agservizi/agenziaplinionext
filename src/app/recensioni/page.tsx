@@ -78,7 +78,12 @@ export default function RecensioniPage() {
             {withText.map((review) => (
               <li key={review.name} className="space-y-3 p-5 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-[var(--ink)]">{review.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-[var(--ink)]">{review.name}</p>
+                    {review.date ? (
+                      <span className="text-xs text-[var(--ink)]/45">· {review.date}</span>
+                    ) : null}
+                  </div>
                   <StarRow rating={review.rating} />
                 </div>
                 <p className="text-sm leading-relaxed text-[var(--ink)]/70">

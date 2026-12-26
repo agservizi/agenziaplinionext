@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Callers: /fermo-deposito page (page.tsx). Form: LockerPointBookingForm.
+ * User: "ci sono pagine come /fermo-deposito non ancora convertite in brutal editorial al 100%"
+ */
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -15,46 +19,55 @@ function FermoDepositoContent() {
   const reduced = useReducedMotion();
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-slate-950">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 top-24 h-80 w-80 rounded-full bg-[#5E0ED7]/20 blur-[100px]" />
-        <div className="absolute -right-24 bottom-20 h-72 w-72 rounded-full bg-[#22d3ee]/15 blur-[90px]" />
-      </div>
-
-      <Container className="relative py-24 md:py-32">
-        <motion.div
-          initial={reduced ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE }}
-          className="mx-auto max-w-5xl"
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-[#22d3ee]">
-            Locker Point
-          </p>
-          <h1
-            className="mt-3 font-black text-white"
-            style={{
-              fontSize: "clamp(2rem, 6vw, 3.5rem)",
-              lineHeight: 1.05,
-              letterSpacing: "-0.02em",
-            }}
+    <main className="bg-[var(--paper)] text-[var(--ink)]">
+      <div className="pb-24 pt-32">
+        <Container className="max-w-5xl space-y-10">
+          <motion.header
+            initial={reduced ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE }}
+            className="space-y-4 border-b border-[var(--ink)]/15 pb-10"
           >
-            Fermo deposito pacchi
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-400">
-            Prenota online la custodia del tuo pacco presso AG SERVIZI a
-            Castellammare di Stabia. Da{" "}
-            <span className="font-semibold text-white">&euro;0,50 al giorno</span>
-            . Ritiri quando vuoi, negli orari di apertura.
-          </p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#5E0ED7]">
+              Locker Point
+            </p>
+            <h1 className="display-type text-4xl text-[var(--ink)] md:text-5xl">
+              Fermo deposito pacchi
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink)]/65">
+              Prenota online la custodia del tuo pacco presso AG SERVIZI a
+              Castellammare di Stabia. Da{" "}
+              <span className="font-semibold text-[var(--ink)]">&euro;0,50 al giorno</span>
+              . Ritiri quando vuoi, negli orari di apertura.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <a
+                href="#prenota-fermo"
+                className="brutal-cta-ink inline-flex bg-[var(--ink)] px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white transition hover:bg-[#5E0ED7]"
+              >
+                Prenota ora
+              </a>
+              <Link
+                href="/deposito-bagagli"
+                className="inline-flex border border-[var(--ink)]/20 bg-white px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--ink)] transition hover:border-[#5E0ED7] hover:text-[#5E0ED7]"
+              >
+                Deposito bagagli
+              </Link>
+            </div>
+          </motion.header>
 
-          <div className="mt-10 grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-            <div className="space-y-5 text-sm leading-relaxed text-slate-400">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <h2 className="text-sm font-semibold text-white">
+          <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: EASE, delay: 0.08 }}
+              className="space-y-5 text-sm leading-relaxed text-[var(--ink)]/65"
+            >
+              <div className="border border-[var(--ink)]/15 bg-white p-5">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45">
                   Come funziona
                 </h2>
-                <ol className="mt-3 list-decimal space-y-2 pl-4">
+                <ol className="mt-3 list-decimal space-y-2 pl-4 text-[var(--ink)]/75">
                   <li>Prenoti online e ricevi il codice LP.</li>
                   <li>
                     Il pacco arriva in agenzia (o lo consegni tu) e lo
@@ -63,27 +76,38 @@ function FermoDepositoContent() {
                   <li>Al ritiro mostri il codice e firmi.</li>
                 </ol>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-                <h2 className="text-sm font-semibold text-white">Dove</h2>
-                <p className="mt-2">
+              <div className="border border-[var(--ink)]/15 bg-white p-5">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45">
+                  Dove
+                </h2>
+                <p className="mt-2 text-[var(--ink)]/75">
                   AG SERVIZI — Via Plinio il Vecchio 72, Castellammare di Stabia
                   (NA)
                 </p>
               </div>
               <Link
                 href="/deposito-bagagli"
-                className="inline-flex text-sm font-medium text-[#22d3ee]/80 hover:text-[#22d3ee]"
+                className="inline-flex text-sm font-medium text-[#5E0ED7] underline-offset-2 hover:underline"
               >
                 Cerchi deposito bagagli? Vai qui →
               </Link>
-            </div>
+            </motion.div>
 
-            <div className="rounded-2xl border border-white/15 bg-white/8 p-5 backdrop-blur-md sm:p-7">
+            <motion.div
+              id="prenota-fermo"
+              initial={reduced ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: EASE, delay: 0.12 }}
+              className="border border-[var(--ink)]/15 bg-white p-5 sm:p-7"
+            >
+              <p className="mb-5 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45">
+                Prenota
+              </p>
               <LockerPointBookingForm initialDate={initialDate} />
-            </div>
+            </motion.div>
           </div>
-        </motion.div>
-      </Container>
+        </Container>
+      </div>
     </main>
   );
 }
@@ -92,8 +116,8 @@ export default function FermoDepositoClient() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950">
-          <p className="text-sm text-slate-500">Caricamento…</p>
+        <div className="flex min-h-[50vh] items-center justify-center bg-[var(--paper)]">
+          <p className="text-sm text-[var(--ink)]/45">Caricamento…</p>
         </div>
       }
     >

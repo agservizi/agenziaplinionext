@@ -69,4 +69,30 @@ assert.equal(canAccessAdminModule("OPERATOR", "refund"), false);
 assert.equal(canAccessAdminModule("ADMIN", "shop_write"), true);
 assert.equal(canAccessAdminModule("CUSTOMER", "ops"), false);
 
+// Callers: npm run test:smoke-authz. T1/A4. User: "procedi alla chiusura dei GAP"
+function cookieValue(cookieHeader, name) {
+  for (const part of String(cookieHeader || "").split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(value.join("="));
+  }
+  return "";
+}
+const customerCookie = sign(
+  {
+    sub: "customer:42",
+    role: "CUSTOMER",
+    username: "mario@example.com",
+    userId: 42,
+    exp: Date.now() + 60_000,
+    v: 1,
+  },
+  secret,
+);
+const fromCookie = verify(
+  cookieValue(`ag_customer_session=${customerCookie}`, "ag_customer_session"),
+  secret,
+);
+assert.equal(fromCookie.userId, 42);
+assert.equal(`${fromCookie.userId}:${fromCookie.username}`, "42:mario@example.com");
+
 console.log("smoke-authz: ok");

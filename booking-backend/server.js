@@ -1,4 +1,6 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+dotenv.config({ path: ".env.local" });
+dotenv.config();
 import express from "express";
 import cors from "cors";
 import { google } from "googleapis";
@@ -1253,9 +1255,42 @@ app.post("/api/booking", async (req, res) => {
       }
     }
 
+    let gestiioSynced = false;
+    const gestiioBase = String(process.env.GESTIIO_CLIENT_PORTAL_BASE_URL || "https://gestiio.agenziaplinio.it/api/public/client-portal").replace(/\/+$/, "");
+    const gestiioKey = String(process.env.GESTIIO_CLIENT_PORTAL_API_KEY || process.env.GESTIIO_SEND_API_KEY || "").trim();
+    if (gestiioBase && gestiioKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const gestiioRes = await fetch(`${gestiioBase}/appointments`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "x-api-key": gestiioKey,
+          },
+          body: JSON.stringify({
+            client_name: name,
+            client_phone: phone,
+            client_email: email,
+            service_type: service,
+            appointment_at: start.toISO(),
+            notes: notes || "",
+            google_calendar_event_id: eventId,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        gestiioSynced = gestiioRes.ok;
+      } catch (gestiioErr) {
+        console.warn("[booking] Gestiio sync failed:", gestiioErr?.message || gestiioErr);
+      }
+    }
+
     return res.json({
       message: "Prenotazione confermata",
       eventId,
+      gestiioSynced,
       start: start.toISO(),
       end: end.toISO(),
     });

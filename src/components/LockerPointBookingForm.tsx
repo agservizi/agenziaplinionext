@@ -93,70 +93,13 @@ function lockerConfermaParams(data: Record<string, unknown>): string {
   return params.toString();
 }
 
-const datePickerTextFieldSx = {
-  "& .MuiInputBase-root, & .MuiPickersInputBase-root": {
-    height: 44,
-    borderRadius: "0.75rem",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
-    color: "#fff",
-    fontSize: "0.875rem",
-  },
-  "& .MuiOutlinedInput-notchedOutline, & .MuiPickersOutlinedInput-notchedOutline":
-    {
-      borderColor: "rgba(255, 255, 255, 0.15)",
-    },
-  "& .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline, & .MuiPickersInputBase-root:hover .MuiPickersOutlinedInput-notchedOutline":
-    {
-      borderColor: "rgba(255, 255, 255, 0.25)",
-    },
-  "& .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline, & .MuiPickersInputBase-root.Mui-focused .MuiPickersOutlinedInput-notchedOutline":
-    {
-      borderColor: "rgba(34, 211, 238, 0.5)",
-    },
-  "& .MuiInputBase-input, & .MuiPickersInputBase-input, & .MuiPickersSectionList-root":
-    {
-      padding: "10px 12px",
-      color: "#fff",
-      WebkitTextFillColor: "#fff",
-    },
-  "& .MuiPickersSectionList-sectionContent, & .MuiPickersSectionList-sectionSeparator":
-    {
-      color: "#fff",
-      WebkitTextFillColor: "#fff",
-    },
-  "& .MuiSvgIcon-root": {
-    color: "rgba(255, 255, 255, 0.55)",
-  },
-};
-
-const datePickerPaperSx = {
-  backgroundColor: "#0f1d32",
-  border: "1px solid rgba(255, 255, 255, 0.15)",
-  color: "#fff !important",
-  "& .MuiPickersLayout-root *": {
-    color: "rgba(255, 255, 255, 0.88) !important",
-    WebkitTextFillColor: "rgba(255, 255, 255, 0.88) !important",
-  },
-  "& .MuiButtonBase-root.MuiPickersDay-root.Mui-selected": {
-    backgroundColor: "#22d3ee",
-    color: "#082033 !important",
-    WebkitTextFillColor: "#082033 !important",
-  },
-};
-
-const inputClassPublic =
-  "w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#22d3ee]/50 focus:ring-1 focus:ring-[#22d3ee]/30";
-
-const labelClassPublic =
-  "mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-white/45";
-
-const inputClassCompact =
+const inputClassBrutal =
   "w-full border border-[var(--ink)]/15 bg-[color-mix(in_srgb,var(--paper)_88%,white)] px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none transition placeholder:text-[var(--ink)]/35 focus:border-[#5E0ED7]";
 
-const labelClassCompact =
+const labelClassBrutal =
   "mb-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45";
 
-const datePickerTextFieldSxCompact = {
+const datePickerTextFieldSxBrutal = {
   "& .MuiInputBase-root, & .MuiPickersInputBase-root": {
     height: 44,
     borderRadius: 0,
@@ -192,7 +135,7 @@ const datePickerTextFieldSxCompact = {
   },
 };
 
-const datePickerPaperSxCompact = {
+const datePickerPaperSxBrutal = {
   backgroundColor: "var(--paper)",
   border: "1px solid color-mix(in srgb, var(--ink) 15%, transparent)",
   color: "var(--ink) !important",
@@ -207,7 +150,7 @@ const datePickerPaperSxCompact = {
   },
 };
 
-const CTA_COMPACT =
+const CTA_BRUTAL =
   "brutal-cta-ink flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[#5E0ED7] disabled:cursor-not-allowed disabled:opacity-60";
 
 type Props = {
@@ -223,12 +166,10 @@ export default function LockerPointBookingForm({
 }: Props) {
   const router = useRouter();
   const formId = useId();
-  const inputClass = compact ? inputClassCompact : inputClassPublic;
-  const labelClass = compact ? labelClassCompact : labelClassPublic;
-  const dateFieldSx = compact
-    ? datePickerTextFieldSxCompact
-    : datePickerTextFieldSx;
-  const datePaperSx = compact ? datePickerPaperSxCompact : datePickerPaperSx;
+  const inputClass = inputClassBrutal;
+  const labelClass = labelClassBrutal;
+  const dateFieldSx = datePickerTextFieldSxBrutal;
+  const datePaperSx = datePickerPaperSxBrutal;
   const [form, setForm] = useState<FormState>({
     ...EMPTY_FORM,
     expectedPickupDate: initialDate,
@@ -551,13 +492,7 @@ export default function LockerPointBookingForm({
 
   if (!loadingPricing && pricing && !pricing.onlineIntakeEnabled) {
     return (
-      <div
-        className={
-          compact
-            ? "border border-amber-600/25 bg-amber-500/10 p-6 text-sm text-amber-900"
-            : "rounded-2xl border border-amber-400/25 bg-amber-500/10 p-6 text-sm text-amber-100"
-        }
-      >
+      <div className="border border-amber-600/25 bg-amber-500/10 p-6 text-sm text-amber-900">
         Al momento le prenotazioni online sono sospese. Passa in agenzia in Via
         Plinio il Vecchio 72 oppure chiamaci.
       </div>
@@ -621,21 +556,15 @@ export default function LockerPointBookingForm({
             {form.expectedPickupDate && (
               <div className="mt-2">
                 {loadingAvailability ? (
-                  <p
-                    className={`text-xs ${compact ? "text-[var(--ink)]/45" : "text-white/40"}`}
-                  >
+                  <p className="text-xs text-[var(--ink)]/45">
                     Verifica disponibilità…
                   </p>
                 ) : availability ? (
                   <p
                     className={`text-xs ${
                       availability.available
-                        ? compact
-                          ? "text-emerald-700"
-                          : "text-emerald-300"
-                        : compact
-                          ? "text-rose-700"
-                          : "text-red-300"
+                        ? "text-emerald-700"
+                        : "text-rose-700"
                     }`}
                   >
                     {availability.available
@@ -688,11 +617,7 @@ export default function LockerPointBookingForm({
           <button
             type="button"
             onClick={() => setShowOptional((v) => !v)}
-            className={
-              compact
-                ? "text-xs font-bold uppercase tracking-[0.12em] text-[#5E0ED7] transition hover:underline"
-                : "text-xs font-medium text-[#22d3ee]/80 transition hover:text-[#22d3ee]"
-            }
+            className="text-xs font-bold uppercase tracking-[0.12em] text-[#5E0ED7] transition hover:underline"
           >
             {showOptional
               ? "Nascondi dettagli opzionali"
@@ -778,29 +703,13 @@ export default function LockerPointBookingForm({
         {error && (
           <div
             role="alert"
-            className={
-              compact
-                ? "border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-800"
-                : "rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
-            }
+            className="border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-800"
           >
             {error}
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className={
-            compact
-              ? CTA_COMPACT
-              : `flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition-all duration-300 ${
-                  canSubmit
-                    ? "bg-linear-to-r from-[#5E0ED7] to-[#22d3ee] text-white shadow-lg shadow-[#5E0ED7]/25 hover:scale-[1.01] hover:shadow-xl"
-                    : "cursor-not-allowed bg-white/10 text-white/35"
-                }`
-          }
-        >
+        <button type="submit" disabled={!canSubmit} className={CTA_BRUTAL}>
           {verifyingCheckout
             ? "Conferma pagamento in corso…"
             : submitting
@@ -808,20 +717,16 @@ export default function LockerPointBookingForm({
               : "Prenota fermo deposito"}
         </button>
 
-        <p
-          className={`text-center text-[11px] leading-relaxed ${
-            compact ? "text-[var(--ink)]/45" : "text-white/40"
-          }`}
-        >
+        <p className="text-center text-[11px] leading-relaxed text-[var(--ink)]/45">
           Ricevi un codice LP da mostrare al ritiro. Tariffa da{" "}
-          <span className={compact ? "text-[var(--ink)]/70" : "text-white/70"}>
+          <span className="text-[var(--ink)]/70">
             &euro;
             {(pricing?.dailyRate ?? 0.5).toFixed(2).replace(".", ",")} al giorno
           </span>
           , per pacco.
         </p>
         <PaymentCheckoutNotice
-          className={`text-center ${compact ? "" : "!text-white/45 [&_a]:!text-cyan-200 [&_strong]:!text-white/70"}`}
+          className="text-center"
           amountLabel={`da ${(pricing?.dailyRate ?? 0.5).toFixed(2).replace(".", ",")} €/giorno`}
         />
       </form>

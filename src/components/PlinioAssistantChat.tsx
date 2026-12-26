@@ -1,16 +1,19 @@
 "use client";
 
+/**
+ * Callers: src/components/AppShell.tsx (dynamic, ssr:false).
+ * API: POST /api/public/plinio-assistant — unchanged.
+ * Schema: ChatMessage / AssistantPayload — UI only.
+ * User: "converti anche il chatbot a brutal editorial"
+ */
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import InChatBookingCard from "@/components/InChatBookingCard";
 import {
   clientFallbackReply,
   includesAny,
   normalize,
 } from "@/lib/plinio-chat-fallback.mjs";
-
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
 
 type ChatMessage = {
   id: string;
@@ -28,17 +31,15 @@ type AssistantPayload = {
   suggested_prompts?: string[];
   focus_scope?: string | null;
   intents?: string[];
+  intent?: string | null;
   handoff_recommended?: boolean;
 };
 
-/* ------------------------------------------------------------------ */
-/*  Constants                                                          */
-/* ------------------------------------------------------------------ */
-
 const HOURS_WHATSAPP_PHONE = "393773798570";
-const HOURS_WHATSAPP_TEXT =
-  "Ciao, vorrei conferma sugli orari di apertura.";
+const HOURS_WHATSAPP_TEXT = "Ciao, vorrei conferma sugli orari di apertura.";
 const MAPS_PLACE_QUERY = "AG SERVIZI VIA PLINIO 72 DI CAVALIERE CARMINE";
+const ACCENT = "#5E0ED7";
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const QUICK_PROMPT_POOL = [
   "Come faccio ad attivare lo SPID?",
@@ -56,7 +57,6 @@ const QUICK_PROMPT_POOL = [
 ];
 
 const QUICK_PROMPTS_VISIBLE = 4;
-
 const CHAT_HISTORY_STORAGE_KEY = "plinio:chat:history";
 const CHAT_HISTORY_MAX_MESSAGES = 50;
 
@@ -70,9 +70,55 @@ const CONTEXTUAL_PROMPTS: Record<string, string[]> = {
   "/web-agency": ["Quanto costa un sito web?", "Che tecnologie usate?"],
 };
 
-/* ------------------------------------------------------------------ */
-/*  Helper functions                                                   */
-/* ------------------------------------------------------------------ */
+function inferBookingServiceFromContext(
+  chatMessages: ChatMessage[],
+  triggerMessageContent?: string,
+): string {
+  const candidates = [
+    triggerMessageContent || "",
+    ...chatMessages
+      .slice(-6)
+      .reverse()
+      .map((m) => m.content),
+  ];
+
+  const rules: Array<{ service: string; keywords: string[] }> = [
+    {
+      service: "Servizi digitali",
+      keywords: ["spid", "pec", "firma digitale", "namirial", "identita digitale"],
+    },
+    {
+      service: "Pratiche CAF e Patronato",
+      keywords: ["caf", "patronato", "isee", "730", "dsu", "naspi", "pensione", "invalidita", "assegno unico", "succession"],
+    },
+    {
+      service: "Consulenza energia",
+      keywords: ["luce", "gas", "bolletta", "enel", "a2a", "plenitude", "sentra", "pod", "pdr", "energia", "kwh"],
+    },
+    {
+      service: "Spedizioni assistite",
+      keywords: ["spediz", "spedire", "pacco", "pacchi", "brt", "inpost", "corriere", "fermo deposito", "vinted", "send"],
+    },
+    {
+      service: "Web Agency",
+      keywords: ["sito web", "siti web", "gestionale", "ecommerce", "e-commerce", "web agency"],
+    },
+    {
+      service: "Consulenza telefonia",
+      keywords: ["telefonia", "telefono", "sim", "fibra", "iliad", "fastweb", "ho mobile", "ho.", "digi", "portabilita"],
+    },
+  ];
+
+  for (const text of candidates) {
+    if (!text) continue;
+    for (const rule of rules) {
+      if (includesAny(text, rule.keywords)) {
+        return rule.service;
+      }
+    }
+  }
+  return "Consulenza telefonia";
+}
 
 function makeChatMessage(role: ChatMessage["role"], content: string): ChatMessage {
   return {
@@ -130,23 +176,19 @@ function saveChatHistory(messages: ChatMessage[]) {
     const trimmed = messages.slice(-CHAT_HISTORY_MAX_MESSAGES);
     window.localStorage.setItem(CHAT_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
-    /* quota exceeded -- silently ignore */
+    /* quota exceeded */
   }
 }
 
-/* ------------------------------------------------------------------ */
-/*  Sub-components                                                     */
-/* ------------------------------------------------------------------ */
-
 function TypingIndicator() {
   return (
-    <div className="flex items-center gap-1 px-4 py-3">
+    <div className="flex items-center gap-1.5 px-4 py-3" aria-hidden>
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="h-2 w-2 rounded-full bg-slate-400"
+          className="h-1.5 w-1.5 bg-[var(--ink)]/35"
           style={{
-            animation: `typingBounce 1.2s ease-in-out ${i * 0.15}s infinite`,
+            animation: `plinioTyping 1.1s ease-in-out ${i * 0.14}s infinite`,
           }}
         />
       ))}
@@ -154,27 +196,24 @@ function TypingIndicator() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Main component                                                     */
-/* ------------------------------------------------------------------ */
-
 export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatProps) {
-  /* --- state -------------------------------------------------------- */
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [quickPromptOffset, setQuickPromptOffset] = useState(0);
   const [serverPrompts, setServerPrompts] = useState<string[]>([]);
   const [handoffData, setHandoffData] = useState<{ show: boolean; whatsappLink: string } | null>(null);
-  const [timestampTick, setTimestampTick] = useState(() => Date.now());
+  const [bookingFlowOpen, setBookingFlowOpen] = useState(false);
+  const [bookingInitialService, setBookingInitialService] = useState("Consulenza telefonia");
+  const [, setTimestampTick] = useState(() => Date.now());
 
   const messagesViewportRef = useRef<HTMLDivElement | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const defaultWelcomeMessage = makeChatMessage(
     "assistant",
-    "Ciao, sono Plinio Assistant. Posso aiutarti su pagamenti, SPID/PEC, telefonia, spedizioni e altri servizi AG Servizi.",
+    "Ciao, sono Plinio. Pagamenti, SPID, PEC, telefonia, spedizioni e il resto: dimmi cosa ti serve.",
   );
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
@@ -184,12 +223,7 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
 
   const endpoint = useMemo(buildAssistantEndpoint, []);
 
-  /* --- derived ------------------------------------------------------ */
-
-  const visibleMessages = useMemo(
-    () => messages.slice(-12),
-    [messages],
-  );
+  const visibleMessages = useMemo(() => messages.slice(-12), [messages]);
 
   const quickPrompts = useMemo(
     () => rotateQuickPrompts(QUICK_PROMPT_POOL, quickPromptOffset, QUICK_PROMPTS_VISIBLE),
@@ -207,14 +241,10 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     return quickPrompts;
   }, [serverPrompts, contextualPrompts, quickPrompts]);
 
-  /* --- effects ------------------------------------------------------ */
-
-  // Persist messages to localStorage
   useEffect(() => {
     saveChatHistory(messages);
   }, [messages]);
 
-  // Update timestamps periodically
   useEffect(() => {
     const interval = window.setInterval(() => setTimestampTick(Date.now()), 30_000);
     return () => window.clearInterval(interval);
@@ -231,36 +261,45 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     setQuickPromptOffset((prev) => (prev + QUICK_PROMPTS_VISIBLE) % QUICK_PROMPT_POOL.length);
   }, [open]);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     if (!open) return;
     const viewport = messagesViewportRef.current;
-    if (viewport) {
-      viewport.scrollTo({ top: viewport.scrollHeight, behavior: "auto" });
-    }
-    messagesEndRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
-  }, [open, messages, loading]);
+    if (!viewport) return;
+    viewport.scrollTop = viewport.scrollHeight;
+  }, [open, messages, loading, bookingFlowOpen]);
 
-  // Escape key closes chat
+  useEffect(() => {
+    if (!open) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyTouchAction = body.style.touchAction;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.touchAction = "none";
+    body.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.touchAction = prevBodyTouchAction;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-      }
+      if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
-
-  /* --- intent detection --------------------------------------------- */
-
-  function isBookingIntent(text: string) {
-    const q = normalize(text);
-    return includesAny(q, ["prenotare", "appuntamento", "prenota", "prenotazione"]);
-  }
-
-  /* --- sendMessage -------------------------------------------------- */
+    const t = window.setTimeout(() => inputRef.current?.focus(), reduced ? 0 : 200);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(t);
+    };
+  }, [open, reduced]);
 
   async function sendMessage(message: string) {
     const trimmed = message.trim();
@@ -277,14 +316,16 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     setLoading(true);
 
     try {
+      /**
+       * Callers: sendMessage() in this file. Timeout must exceed server LLM chain.
+       * User screenshot: "La risposta sta impiegando troppo" on "cosa mi conviene?"
+       */
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
 
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pathname,
           messages: nextMessages.slice(-10),
@@ -323,6 +364,11 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
         });
       }
 
+      if (payload.intent === "book_appointment") {
+        setBookingInitialService(inferBookingServiceFromContext(nextMessages, reply));
+        setBookingFlowOpen(true);
+      }
+
       setMessages((prev) => [...prev, makeChatMessage("assistant", reply)]);
     } catch (err: unknown) {
       let errorReply: string;
@@ -336,16 +382,11 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
         errorReply = clientFallbackReply(trimmed, nextMessages);
       }
 
-      setMessages((prev) => [
-        ...prev,
-        makeChatMessage("assistant", errorReply),
-      ]);
+      setMessages((prev) => [...prev, makeChatMessage("assistant", errorReply)]);
     } finally {
       setLoading(false);
     }
   }
-
-  /* --- form handlers ------------------------------------------------ */
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -358,6 +399,21 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     }
     setMessages([defaultWelcomeMessage]);
     setHandoffData(null);
+    setBookingFlowOpen(false);
+  }
+
+  function formatConfirmedBookingDate(iso: string) {
+    try {
+      return new Intl.DateTimeFormat("it-IT", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
   }
 
   function shouldShowHoursWhatsappCta(content: string) {
@@ -378,110 +434,117 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     return includesAny(value, ["prenotare", "appuntamento", "prenota", "prenotazione"]);
   }
 
-  /* --- render ------------------------------------------------------- */
+  const panelMotion = reduced
+    ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: 18 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: 12 },
+      };
 
   return (
     <>
-      {/* Keyframe styles for typing indicator */}
       <style>{`
-        @keyframes typingBounce {
-          0%, 60%, 100% { transform: translateY(0); }
-          30% { transform: translateY(-6px); }
+        @keyframes plinioTyping {
+          0%, 70%, 100% { opacity: 0.25; transform: translateY(0); }
+          35% { opacity: 1; transform: translateY(-3px); }
         }
-        @keyframes chatPulse {
-          0%, 100% { box-shadow: 0 0 20px rgba(94,14,215,0.3); }
-          50% { box-shadow: 0 0 30px rgba(94,14,215,0.5); }
+        .plinio-scroll::-webkit-scrollbar { width: 3px; }
+        .plinio-scroll::-webkit-scrollbar-track { background: transparent; }
+        .plinio-scroll::-webkit-scrollbar-thumb { background: rgba(11,17,32,0.25); }
+        .plinio-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(11,17,32,0.25) transparent;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
         }
-        .chat-scrollbar::-webkit-scrollbar { width: 4px; }
-        .chat-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .chat-scrollbar::-webkit-scrollbar-thumb { background: rgba(94,14,215,0.4); border-radius: 9999px; }
-        .chat-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(94,14,215,0.4) transparent; }
       `}</style>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {open ? (
           <motion.div
             key="chat-panel"
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            transition={{
-              type: "spring",
-              stiffness: 300,
-              damping: 25,
-              mass: 0.8,
-            }}
-            className="fixed bottom-6 right-6 z-50 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-2xl shadow-purple-500/10 max-sm:inset-0 max-sm:w-full max-sm:rounded-none max-sm:border-0 sm:h-[600px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Plinio, assistente AG SERVIZI"
+            {...panelMotion}
+            transition={{ duration: reduced ? 0.01 : 0.35, ease: EASE }}
+            className="fixed inset-0 z-50 flex h-dvh max-h-dvh flex-col overflow-hidden border border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] overscroll-none sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100dvh-3rem))] sm:max-h-[min(640px,calc(100dvh-3rem))] sm:w-[min(400px,calc(100vw-1.5rem))]"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-linear-to-r from-[#5E0ED7]/20 to-transparent px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5E0ED7] text-sm font-bold text-white">
-                  P
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-white">Plinio</p>
-                  <p className="text-xs text-white/50">Assistente AG SERVIZI</p>
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--ink)] bg-[var(--ink)] px-4 py-3.5 text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src="/plinio-bot.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-10 w-10 object-contain"
+                  draggable={false}
+                />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#22d3ee]/80">
+                    Assistente
+                  </p>
+                  <p className="mt-0.5 text-sm font-bold uppercase tracking-[0.08em]">Plinio</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onClearChat}
-                  className="text-[10px] text-white/30 transition hover:text-white/60"
+                  className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40 transition hover:text-white"
                   aria-label="Cancella chat"
                 >
-                  Cancella chat
+                  Cancella
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/60 transition hover:text-white"
+                  className="flex h-10 w-10 items-center justify-center border border-white/20 text-white/70 transition hover:border-white hover:text-white"
                   aria-label="Chiudi chat"
                 >
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                    <path d="M1 1L13 13M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+                    <path d="M1 1L13 13M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
                   </svg>
                 </button>
               </div>
             </div>
 
-            {/* Messages area */}
             <div
               ref={messagesViewportRef}
-              className="chat-scrollbar flex-1 min-h-0 space-y-3 overflow-y-auto px-4 py-4"
+              className="plinio-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4"
               role="log"
               aria-live="polite"
+              aria-relevant="additions"
+              onWheel={(event) => event.stopPropagation()}
             >
               <AnimatePresence initial={false}>
                 {visibleMessages.map((message) => (
                   <motion.div
                     key={message.id}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={reduced ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    className={`max-w-[88%] ${
-                      message.role === "user" ? "ml-auto" : ""
-                    }`}
+                    transition={{ duration: reduced ? 0.01 : 0.22, ease: EASE }}
+                    className={`max-w-[90%] ${message.role === "user" ? "ml-auto" : ""}`}
                   >
                     <div
-                      className={`px-4 py-3 text-sm leading-relaxed ${
+                      className={`border px-4 py-3 text-sm leading-relaxed ${
                         message.role === "assistant"
-                          ? "rounded-2xl rounded-bl-sm bg-white/8 text-white/90"
-                          : "rounded-2xl rounded-br-sm bg-[#5E0ED7] text-white"
+                          ? "border-[var(--ink)]/15 bg-white text-[var(--ink)]"
+                          : "border-[var(--ink)] bg-[var(--ink)] text-white"
                       }`}
                     >
                       {message.role === "assistant" ? (
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                           <p>{message.content}</p>
                           {shouldShowHoursWhatsappCta(message.content) ? (
                             <a
                               href={buildHoursWhatsappLink()}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-400"
+                              className="brutal-cta-ink inline-flex bg-[var(--ink)] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#5E0ED7]"
                             >
-                              Conferma orari su WhatsApp
+                              Conferma orari WhatsApp
                             </a>
                           ) : null}
                           {shouldShowMapsCta(message.content) ? (
@@ -489,18 +552,23 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                               href={buildGoogleMapsLink()}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex rounded-full bg-[#5E0ED7] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#4e0bb5]"
+                              className="brutal-cta-ink inline-flex bg-[var(--ink)] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#5E0ED7]"
                             >
-                              Apri su Google Maps
+                              Apri Google Maps
                             </a>
                           ) : null}
                           {shouldShowBookingButton(message.content) ? (
                             <button
                               type="button"
-                              onClick={() => window.dispatchEvent(new Event("plinio:open-booking"))}
-                              className="inline-flex rounded-full bg-[#5E0ED7] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#4e0bb5]"
+                              onClick={() => {
+                                setBookingInitialService(
+                                  inferBookingServiceFromContext(messages, message.content),
+                                );
+                                setBookingFlowOpen(true);
+                              }}
+                              className="brutal-cta-ink inline-flex bg-[#5E0ED7] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[var(--ink)]"
                             >
-                              Prenota un appuntamento
+                              Prenota appuntamento
                             </button>
                           ) : null}
                         </div>
@@ -508,35 +576,43 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                         message.content
                       )}
                     </div>
-                    <p className="mt-1 text-[10px] text-white/25" suppressHydrationWarning>
+                    <p
+                      className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink)]/30"
+                      suppressHydrationWarning
+                    >
                       {relativeTime(message.createdAt)}
                     </p>
                   </motion.div>
                 ))}
               </AnimatePresence>
 
-              {/* Handoff card */}
               {handoffData?.show ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={reduced ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                  className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4"
+                  className="border border-[var(--ink)] bg-[var(--ink)] p-4 text-white"
                 >
-                  <p className="font-semibold text-amber-200">Serve assistenza personalizzata</p>
-                  <p className="text-sm text-amber-100/70">Per questa richiesta è meglio parlare con un operatore.</p>
-                  <div className="mt-3 flex gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#22d3ee]/80">
+                    Operatore
+                  </p>
+                  <p className="mt-2 text-sm font-bold uppercase tracking-[0.04em]">
+                    Serve assistenza personalizzata
+                  </p>
+                  <p className="mt-1 text-sm text-white/55">
+                    Per questa richiesta è meglio parlare con noi.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <a
                       href={handoffData.whatsappLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-400"
+                      className="brutal-cta-paper inline-flex bg-white px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] transition hover:bg-[#5E0ED7]"
                     >
                       WhatsApp
                     </a>
                     <a
                       href="tel:+393773798570"
-                      className="inline-flex items-center rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/80 transition hover:text-white hover:border-white/30"
+                      className="inline-flex border border-white/25 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:border-[#22d3ee] hover:text-[#22d3ee]"
                     >
                       Chiama
                     </a>
@@ -544,65 +620,83 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                 </motion.div>
               ) : null}
 
-              {/* Typing indicator */}
-              {loading ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-2xl rounded-bl-sm bg-white/8"
-                >
-                  <TypingIndicator />
-                </motion.div>
+              {bookingFlowOpen ? (
+                <InChatBookingCard
+                  key={bookingInitialService}
+                  initialService={bookingInitialService}
+                  onCancel={() => setBookingFlowOpen(false)}
+                  onSuccess={({ service, startIso, name }) => {
+                    setBookingFlowOpen(false);
+                    setMessages((prev) => [
+                      ...prev,
+                      makeChatMessage(
+                        "assistant",
+                        `Perfetto ${name}! Ho confermato il tuo appuntamento per "${service}" (${formatConfirmedBookingDate(startIso)}). Ti aspettiamo in Via Plinio il Vecchio 72!`,
+                      ),
+                    ]);
+                  }}
+                />
               ) : null}
 
-              <div ref={messagesEndRef} />
+              {loading ? (
+                <div className="max-w-[50%] border border-[var(--ink)]/15 bg-white">
+                  <TypingIndicator />
+                  <span className="sr-only">Plinio sta scrivendo</span>
+                </div>
+              ) : null}
             </div>
 
-            {/* Bottom area: quick prompts + input */}
-            <div className="max-h-[46%] overflow-y-auto border-t border-white/10 bg-slate-900/80 backdrop-blur-sm">
-              <div className="px-4 py-3 space-y-3">
-                {/* Quick prompts */}
-                <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-                  {promptsForUi.map((prompt) => (
+            <div className="shrink-0 border-t border-[var(--ink)]/15 bg-[var(--paper)]">
+              <div className="space-y-3 px-3 py-3">
+                <div className="flex gap-0 overflow-x-auto border border-[var(--ink)]/15">
+                  {promptsForUi.map((prompt, i) => (
                     <button
                       key={prompt}
                       type="button"
-                      onClick={() => void sendMessage(prompt)}
-                      className="shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-white/70 transition hover:border-[#5E0ED7]/40 hover:text-white"
+                      onClick={() => {
+                        const normalized = normalize(prompt);
+                        if (normalized.includes("prenota") && normalized.includes("appuntamento")) {
+                          setBookingInitialService(inferBookingServiceFromContext(messages));
+                          setBookingFlowOpen(true);
+                          return;
+                        }
+                        void sendMessage(prompt);
+                      }}
+                      className={`shrink-0 border-[var(--ink)]/10 px-3 py-2.5 text-left text-[11px] leading-snug text-[var(--ink)]/70 transition hover:bg-[var(--ink)] hover:text-white ${
+                        i < promptsForUi.length - 1 ? "border-r" : ""
+                      }`}
                     >
                       {prompt}
                     </button>
                   ))}
                 </div>
 
-                {/* Input */}
-                <form onSubmit={onSubmit} className="flex items-center gap-2">
+                <form onSubmit={onSubmit} className="flex items-stretch gap-0 border border-[var(--ink)]">
                   <input
                     ref={inputRef}
                     value={input}
                     onChange={(event) => setInput(event.target.value)}
-                    placeholder="Scrivi la tua domanda..."
+                    placeholder="Scrivi la tua domanda…"
                     aria-label="Scrivi il tuo messaggio"
-                    className="w-full rounded-full border border-white/10 bg-white/8 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-[#5E0ED7]/50 transition"
+                    className="w-full bg-white px-4 py-3.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--ink)]/35"
                   />
-                  <AnimatePresence>
-                    {input.trim() !== "" ? (
-                      <motion.button
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        transition={{ duration: 0.15 }}
-                        type="submit"
-                        disabled={loading || input.trim() === ""}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5E0ED7] text-white transition hover:bg-[#4e0bb5] disabled:opacity-60"
-                        aria-label="Invia messaggio"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                          <path d="M8 14V2M8 2L3 7M8 2L13 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </motion.button>
-                    ) : null}
-                  </AnimatePresence>
+                  <button
+                    type="submit"
+                    disabled={loading || input.trim() === ""}
+                    className="brutal-cta-ink flex shrink-0 items-center justify-center bg-[var(--ink)] px-5 text-white transition hover:bg-[#5E0ED7] disabled:opacity-40"
+                    aria-label="Invia messaggio"
+                    style={{ backgroundColor: input.trim() ? ACCENT : undefined }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+                      <path
+                        d="M8 14V2M8 2L3 7M8 2L13 7"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="square"
+                        strokeLinejoin="miter"
+                      />
+                    </svg>
+                  </button>
                 </form>
               </div>
             </div>
@@ -610,19 +704,24 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
         ) : null}
       </AnimatePresence>
 
-      {/* Chat bubble button */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#5E0ED7] text-white shadow-[0_0_20px_rgba(94,14,215,0.3)] transition hover:scale-105 hover:shadow-[0_0_30px_rgba(94,14,215,0.5)]"
-        style={{ animation: "chatPulse 2.8s ease-in-out infinite" }}
-        aria-label="Apri assistente AI"
-        aria-expanded={open}
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <path d="M21 11.5C21.0034 12.8199 20.6951 14.1219 20.1 15.3C19.3944 16.7118 18.3098 17.8992 16.9674 18.7293C15.6251 19.5594 14.0782 19.9994 12.5 20C11.1801 20.0035 9.87812 19.6951 8.7 19.1L3 21L4.9 15.3C4.30493 14.1219 3.99656 12.8199 4 11.5C4.00061 9.92179 4.44061 8.37488 5.27072 7.03258C6.10083 5.69028 7.28825 4.6056 8.7 3.90003C9.87812 3.30496 11.1801 2.99659 12.5 3.00003H13C15.0843 3.11502 17.053 3.99479 18.5291 5.47089C20.0052 6.94699 20.885 8.91568 21 11V11.5Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-6 right-6 z-50 h-16 w-16 bg-transparent transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5E0ED7] sm:bottom-6 sm:right-6"
+          aria-label="Apri assistente Plinio"
+          aria-expanded={false}
+          aria-haspopup="dialog"
+        >
+          <img
+            src="/plinio-bot.png"
+            alt=""
+            aria-hidden="true"
+            className="block h-full w-full object-contain drop-shadow-[0_14px_28px_rgba(8,47,73,0.42)]"
+            draggable={false}
+          />
+        </button>
+      ) : null}
     </>
   );
 }

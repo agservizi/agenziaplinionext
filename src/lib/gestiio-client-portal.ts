@@ -217,6 +217,26 @@ export async function gestiioCatalogEnergiaGestori() {
   return data.gestori || [];
 }
 
+export type GestiioEnergiaOfferta = {
+  id: number;
+  external_key?: string | null;
+  gestore_id: number;
+  gestore_nome: string;
+  nome: string;
+  commodity: string;
+  valido_dal?: string | null;
+  valido_al?: string | null;
+  descrizione?: string;
+  synced_at?: string | null;
+};
+
+export async function gestiioCatalogEnergiaOfferte() {
+  const data = await gestiioFetch<{ offerte: GestiioEnergiaOfferta[] }>(
+    "/catalog/energia/offerte",
+  );
+  return data.offerte || [];
+}
+
 export async function gestiioCatalogTelefoniaTipi() {
   const data = await gestiioFetch<{
     tipi_contratto: Array<{
@@ -228,6 +248,28 @@ export async function gestiioCatalogTelefoniaTipi() {
     }>;
   }>("/catalog/telefonia/tipi-contratto");
   return data.tipi_contratto || [];
+}
+
+export type GestiioTelefoniaOfferta = {
+  id: number;
+  external_key?: string | null;
+  gestore_id: number;
+  gestore_nome: string;
+  tipo_contratto?: string | null;
+  nome: string;
+  commodity: string;
+  prezzo_mese?: number | null;
+  valido_dal?: string | null;
+  valido_al?: string | null;
+  descrizione?: string;
+  synced_at?: string | null;
+};
+
+export async function gestiioCatalogTelefoniaOfferte() {
+  const data = await gestiioFetch<{ offerte: GestiioTelefoniaOfferta[] }>(
+    "/catalog/telefonia/offerte",
+  );
+  return data.offerte || [];
 }
 
 

@@ -11,23 +11,29 @@ function buildCandidateBases(request: NextRequest) {
     String(process.env.BOOKING_DEV_FALLBACK_REMOTE || "").toLowerCase() === "true";
   const host = request.nextUrl.hostname;
   const isLocalhost = host === "localhost" || host === "127.0.0.1";
-  const fallbackProduction = "https://agenziaplinio.it";
-  const candidates: string[] = [];
+  // Express is on the LAN PC via Cloudflare tunnel — never proxy to the public site itself.
+  const tunnel = "https://booking.agenziaplinio.it";
+  const blockedHosts = new Set(["agenziaplinio.it", "www.agenziaplinio.it", host]);
 
+  const isAllowedBase = (base: string) => {
+    try {
+      return !blockedHosts.has(new URL(base).hostname);
+    } catch {
+      return false;
+    }
+  };
+
+  const candidates: string[] = [];
   if (isLocalhost) {
     candidates.push(localBackend);
     if (!allowRemoteFallbackInDev) {
-      return Array.from(new Set(candidates)).filter(Boolean);
+      return Array.from(new Set(candidates.filter(Boolean)));
     }
   }
-  if (configured) {
-    candidates.push(configured);
-  }
-  if (!configured) {
-    candidates.push(fallbackProduction);
-  }
+  if (configured && isAllowedBase(configured)) candidates.push(configured);
+  if (isAllowedBase(tunnel)) candidates.push(tunnel);
 
-  return Array.from(new Set(candidates)).filter(Boolean);
+  return Array.from(new Set(candidates.filter(Boolean)));
 }
 
 export async function proxyBookingRequest(

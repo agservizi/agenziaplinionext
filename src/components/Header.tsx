@@ -59,6 +59,15 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
+    const onOpenBooking = () => {
+      setMobileOpen(false);
+      setBookingOpen(true);
+    };
+    window.addEventListener("plinio:open-booking", onOpenBooking);
+    return () => window.removeEventListener("plinio:open-booking", onOpenBooking);
+  }, []);
+
+  useEffect(() => {
     if (!mobileOpen && !bookingOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {

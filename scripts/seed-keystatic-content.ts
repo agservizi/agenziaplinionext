@@ -70,8 +70,9 @@ writeJson("content/home-page.json", {
   tagline: "Bollette, SPID, energia, spedizioni e siti web.\nQui li trovi tutti, senza girare.",
   description:
     "Pagamenti, telefonia, energia, spedizioni, SPID, PEC e siti web. In Via Plinio il Vecchio 72 a Castellammare di Stabia, dal 2016.",
-  ctaText: "Contattaci",
-  ctaHref: "/contatti",
+  // Callers: seed → content/home-page.json. User: sponsorizzare area clienti in hero.
+  ctaText: "Area clienti",
+  ctaHref: "/area-clienti",
   stats: [
     { value: "500", label: "Clienti\nAttivi" },
     { value: "30", label: "Servizi\nGestiti" },

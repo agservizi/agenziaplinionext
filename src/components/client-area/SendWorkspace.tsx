@@ -333,6 +333,7 @@ export default function SendWorkspace({ guest = false }: { guest?: boolean }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  // Callers: area-clienti/send + /send. A4: cookie session OK without Bearer. User: chiusura GAP
   const authHeaders = useCallback((): Record<string, string> => {
     const token = getClientPortalToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -360,6 +361,7 @@ export default function SendWorkspace({ guest = false }: { guest?: boolean }) {
     let active = true;
     void fetch("/api/client-area/send/pricing", {
       headers: authHeaders(),
+      credentials: "same-origin",
       cache: "no-store",
     })
       .then(async (response) => {

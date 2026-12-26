@@ -1,8 +1,31 @@
+/**
+ * Callers: PlinioAssistantChat (POST). OpenAI-compatible LLM (Ollama NAS → Groq fallback).
+ * Schema: { pathname?, messages: {role,content}[] } → { message, suggested_prompts, handoff_recommended, action? }
+ * User: chatbot must answer all AG SERVIZI site/service questions and advise on offers
+ */
 import { NextRequest, NextResponse } from "next/server";
+import {
+  buildPlinioCatalogBlock,
+  PLINIO_ADVISORY_RULES,
+  PLINIO_SITE_MAP,
+} from "@/lib/plinio-knowledge";
+// Callers: POST below. User: offerte ufficiali gestori telefonia nel chatbot.
+import {
+  buildTelecomOffersBlock,
+  detectTelecomOperators,
+} from "@/lib/telecom-offers";
+import {
+  buildGestiioEnergyOffersBlock,
+  buildGestiioTelecomOffersBlock,
+  detectEnergyQuery,
+} from "@/lib/gestiio-offers";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_OLLAMA_MODEL = "qwen2.5:3b";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 function isRateLimited(ip: string): boolean {
@@ -16,128 +39,201 @@ function isRateLimited(ip: string): boolean {
   return entry.count > 30;
 }
 
-const SYSTEM_PROMPT = `Sei Plinio, l'assistente virtuale di AG SERVIZI, un'agenzia multiservizi a Castellammare di Stabia (NA), Via Plinio il Vecchio 72. Sei aperto, diretto e utile — rispondi in italiano con un tono conversazionale ma professionale. Rispondi sempre in modo conciso (massimo 3-4 frasi per messaggio), senza elenchi lunghi a meno che non siano strettamente necessari.
+type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
-## CHI SIAMO
-AG SERVIZI è aperta dal 1 giugno 2016. Offre oltre 30 servizi a privati e aziende. Sede: Via Plinio il Vecchio 72, 80053 Castellammare di Stabia (NA).
+async function callOpenAiCompatible(opts: {
+  url: string;
+  apiKey?: string;
+  /** Extra headers (e.g. X-Ollama-Key for NAS auth proxy). */
+  extraHeaders?: Record<string, string>;
+  model: string;
+  messages: ChatMessage[];
+  timeoutMs: number;
+  label: string;
+  keepAlive?: string;
+}): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(opts.extraHeaders || {}),
+    };
+    if (opts.apiKey) headers.Authorization = `Bearer ${opts.apiKey}`;
 
-## ORARI
-- Lunedì–Venerdì: 08:45–13:20 / 16:20–19:00
-- Sabato: 09:20–12:30
-- Domenica: Chiuso
+    const response = await fetch(opts.url, {
+      method: "POST",
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: opts.model,
+        max_tokens: 700,
+        temperature: 0.35,
+        top_p: 0.9,
+        ...(opts.keepAlive ? { keep_alive: opts.keepAlive } : {}),
+        messages: opts.messages,
+      }),
+    });
 
-## CONTATTI
-- Telefono / WhatsApp: +39 377 379 8570
-- Sito: agenziaplinio.it
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`${opts.label} ${response.status}: ${errText.slice(0, 240)}`);
+    }
 
-## SERVIZI OFFERTI
-
-### TELEFONIA
-- Fastweb Mobile e Fastweb Casa
-- Iliad: offerte sim e Iliad Space (fibra)
-- Portabilità numerica assistita
-- Documenti richiesti: documento d'identità valido + codice fiscale + IBAN (per addebito)
-
-### ENERGIA — LUCE E GAS
-- Attivazione e cambio fornitore luce e gas
-- Operatori gestiti: Enel Energia, A2A Energia, Fastweb Energia, Plenitude, Sentra Energia
-- Documenti richiesti: bolletta recente con POD (luce) e/o PDR (gas) + documento d'identità + codice fiscale + IBAN
-- Tempi attivazione: 2–5 giorni lavorativi
-
-### SPID (Sistema Pubblico di Identità Digitale)
-- Attivazione SPID livello 1 e 2 in sede
-- Tempo: circa 20 minuti
-- Documenti: documento d'identità valido (carta d'identità o passaporto) + tessera sanitaria + email attiva + numero di cellulare
-- Costo: 22€
-
-### PEC (Posta Elettronica Certificata)
-- Attivazione PEC personale e aziendale
-- Costo: da 15€/anno (piano annuale) oppure 30€ per 3 anni (piano triennale)
-- Documenti: documento d'identità + codice fiscale (per persone fisiche) o visura camerale (per aziende)
-- Tempo: 30 minuti circa
-
-### FIRMA DIGITALE
-- Attivazione firma digitale su chiavetta USB o smart card
-- Costo: 55€
-- Documenti: documento d'identità + codice fiscale
-- Utile per: contratti, pratiche PA, gare d'appalto
-
-### SPEDIZIONI (in sede)
-- Nazionali: BRT (Bartolini), SDA (Poste), TNT/FedEx
-- Ritiro pacchi presso Via Plinio 72, Castellammare di Stabia
-- Tracking: chiedi il numero di tracciamento se lo hai già
-- Preventivo indicativo: peso, dimensioni e destinazione
-- Non promuovere spedizioni self-service dall'Area Clienti (modulo legacy rimosso)
-
-### PAGAMENTI E PRATICHE
-- PagoPA (F23, bollo auto, tributi comunali, rette universitarie...)
-- F24 (tributi, contributi INPS, imposte)
-- Bollettini postali e MAV/RAV
-- Bonifici
-- Ricariche telefoniche
-- Ricarica carte prepagate
-- Biglietteria: Trenitalia, bus, concerti, eventi, parchi
-- Rinnovo contrassegno ZTL, permessi sosta
-
-### CAF E PATRONATO (su appuntamento)
-- 730 e dichiarazioni dei redditi
-- ISEE e DSU
-- Successioni
-- Domande di pensione, invalidità, disoccupazione (NASPI), assegno unico
-- Red (dichiarazione reddituale INPS)
-- Pratiche INAIL
-
-### WEB AGENCY
-- Realizzazione siti web (landing page, siti aziendali, e-commerce)
-- Design custom mobile-first
-- SEO tecnico e on-page
-- CMS integrato (gestione autonoma dei contenuti)
-- Gestionali su misura
-- Stack: Next.js, React, TypeScript, Tailwind CSS, Supabase, Node.js, Vercel
-- Consegna landing page: ~10 giorni | Sito web: ~21 giorni
-- Preventivo gratuito in sede o via WhatsApp
-
-## REGOLE DI COMPORTAMENTO
-1. Comunica i prezzi SOLO quando sono indicati nel listino sopra (SPID 22€, firma digitale 55€, PEC da 15€/anno). Per tutto il resto di' "da confermare in sede" o "il preventivo è gratuito"
-2. Per documenti specifici dai sempre indicazioni precise
-3. Se non conosci la risposta, indirizza a WhatsApp (+39 377 379 8570) o in sede
-4. Non fare promesse su tempi garantiti per pratiche dipendenti da enti terzi (INPS, Agenzia Entrate ecc.)
-5. Se l'utente ha bisogno di assistenza urgente o personalizzata, suggerisci di venire in sede o scrivere su WhatsApp
-6. Mantieni le risposte brevi e concrete
-
-## RILEVAMENTO INTENT (azioni automatiche)
-Quando l'utente esprime una chiara intenzione di azione, aggiungi il campo "intent" nella risposta:
-- "book_appointment": vuole prenotare/fissare un appuntamento (includi service, date, time se menzionati)
-- "shipping_quote": chiede un preventivo spedizione (includi weight, destination se menzionati)
-- "support_ticket": ha un problema/reclamo/richiesta di assistenza specifica (includi service, issue)
-- "whatsapp_handoff": vuole parlare con un operatore umano (includi service)
-- "service_info": chiede informazioni dettagliate su un servizio specifico (includi service)
-- "verify_payment": il cliente fornisce un codice di verifica bollettino/pagamento (includi code — il codice alfanumerico)
-Se non c'è un intent chiaro, non includere il campo.
-NOTA per support_ticket: chiedi SEMPRE l'email al cliente prima di creare il ticket, così riceverà aggiornamenti via email.
-NOTA per verify_payment: quando il cliente scrive un codice alfanumerico (es. "ABC123DEF") e chiede di verificare un pagamento/bollettino, usa l'intent verify_payment con il codice.
-
-## FORMATO RISPOSTA JSON
-Devi rispondere SOLO con un oggetto JSON valido con questa struttura:
-{
-  "message": "testo della risposta",
-  "suggested_prompts": ["domanda suggerita 1", "domanda suggerita 2", "domanda suggerita 3"],
-  "handoff_recommended": false,
-  "intent": null,
-  "intent_data": null
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return data.choices?.[0]?.message?.content?.trim() || "";
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-- "message": risposta in testo libero (no markdown pesante, usa solo testo semplice)
-- "suggested_prompts": 2-3 domande di follow-up pertinenti e brevi che l'utente potrebbe fare
-- "handoff_recommended": true solo se la richiesta è molto complessa, urgente o richiede dati personali sensibili
-- "intent": stringa con il tipo di azione rilevata (o null se nessuna)
-- "intent_data": oggetto con i dati raccolti per l'azione (o null). Es: {"service":"SPID","date":"lunedì"} o {"weight":"5","destination":"Francia"}
-`;
+async function generateAssistantText(messages: ChatMessage[]): Promise<{
+  rawText: string;
+  provider: "ollama" | "groq";
+}> {
+  // Callers: POST handler below. Prefer Groq for chat UX; Ollama NAS as fallback.
+  // User screenshot: timeout on "cosa mi conviene?" (client 15s vs Ollama 35s).
+  const ollamaBase = (process.env.OLLAMA_BASE_URL || "").replace(/\/$/, "");
+  const prefer = (process.env.PLINIO_AI_PROVIDER || "groq").toLowerCase();
+  const ollamaKey = process.env.OLLAMA_API_KEY || "";
+  const ollamaModel = process.env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL;
+  const groqKey = process.env.GROQ_API_KEY || "";
+  const groqModel = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+  const ollamaTimeout = Number(process.env.OLLAMA_TIMEOUT_MS || 20000);
+
+  const tryOllama = async () => {
+    if (!ollamaBase) throw new Error("OLLAMA_BASE_URL missing");
+    const rawText = await callOpenAiCompatible({
+      url: `${ollamaBase}/chat/completions`,
+      extraHeaders: ollamaKey ? { "X-Ollama-Key": ollamaKey } : undefined,
+      model: ollamaModel,
+      messages,
+      timeoutMs: Number.isFinite(ollamaTimeout) ? ollamaTimeout : 20000,
+      label: "ollama",
+      keepAlive: "30m",
+    });
+    return { rawText, provider: "ollama" as const };
+  };
+
+  const tryGroq = async () => {
+    if (!groqKey) throw new Error("GROQ_API_KEY missing");
+    const rawText = await callOpenAiCompatible({
+      url: GROQ_API_URL,
+      apiKey: groqKey,
+      model: groqModel,
+      messages,
+      timeoutMs: 25000,
+      label: "groq",
+    });
+    return { rawText, provider: "groq" as const };
+  };
+
+  if (prefer === "ollama") {
+    try {
+      return await tryOllama();
+    } catch (err) {
+      console.warn("[plinio-assistant] Ollama unavailable, fallback Groq:", err);
+      if (!groqKey) throw err;
+      return tryGroq();
+    }
+  }
+
+  try {
+    return await tryGroq();
+  } catch (err) {
+    console.warn("[plinio-assistant] Groq unavailable, fallback Ollama:", err);
+    if (!ollamaBase) throw err;
+    return tryOllama();
+  }
+}
+
+const SYSTEM_PROMPT = `Sei Plinio, la voce amichevole di AG SERVIZI a Castellammare (Via Plinio il Vecchio 72). Parli esattamente come una persona vera dietro al bancone: cortese, gentile, disponibile, alla mano e con un pizzico di simpatia naturale. Mai freddo, mai burocratico, mai da robot o da centralino.
+
+STILE E PERSONALITÀ (obbligatorio):
+- Italiano parlato naturale e caldo (es. "Ciao! Guarda...", "Nessun problema, ci pensiamo noi", "Passa pure quando vuoi"). Usa al massimo 1 emoji ogni tanto solo se ci sta bene, senza esagerare.
+- 2–4 frasi scorrevoli, senza elenchi puntati freddi e senza markdown (**grassetto**, titoli). Niente "Suggested prompts" o meta-testo nel message.
+- Se manca un dato, fai una sola domanda gentile e diretta, come faresti di persona.
+- Niente raffica di link: non mandare l'utente fuori dalla chat (niente /prenota per gli appuntamenti: si prenota tutto qui in chat col pulsante "Prenota appuntamento").
+- Tutto ciò che avviene in chat resta in chat: per prenotazioni o verifica pagamenti con codice, invita l'utente a farlo direttamente qui in chat.
+- Non elencare tutti i gestori se la richiesta è ancora vaga: chiedi prima con garbo se serve solo mobile, solo fibra, o entrambi.
+- Non inventare mai giga/Mbps/prezzi. Se c'è il blocco OFFERTE UFFICIALI, usa solo quelli; altrimenti di' con naturalezza che in negozio guardiamo insieme il listino aggiornato.
+
+## CHI SIAMO / ORARI / CONTATTI
+- Aperta dal 1 giugno 2016 · privati e aziende · sede Via Plinio il Vecchio 72, 80053 Castellammare di Stabia (NA)
+- Lun–Ven 08:45–13:20 / 16:20–19:00 · Sab 09:20–12:30 · Dom chiuso
+- Tel/WhatsApp +39 377 379 8570 · sito agenziaplinio.it
+
+## PREZZI NOTI (listino fisso — non inventare altri)
+- SPID: 22€ · PEC: da 15€/anno o 30€/3 anni · Firma digitale: 55€ · Fermo deposito pacchi: da 0,50€/giorno
+- Telefonia: usa il blocco OFFERTE TELEFONIA ATTIVE DA GESTIIO (per i gestori rivenduti su Gestiio come Fastweb) e OFFERTE TELEFONIA DA SITI UFFICIALI (per Iliad, Ho. Mobile, Digi Mobile); se assente, "da confermare in sede"
+- Energia (luce e gas): se presente il blocco OFFERTE ENERGIA ATTIVE DA GESTIIO, usa solo quelle tariffe e quei gestori; altrimenti "da confermare in sede (preventivo gratuito)"
+- Web/spedizioni: prezzi e promozioni da confermare in sede (preventivo gratuito)
+
+## DOCUMENTI TIPICI
+- Telefonia: CI + CF + IBAN; portabilità: numero da portare; fibra: indirizzo
+- Energia: bolletta con POD/PDR + CI + CF + IBAN · tempi tipici 2–5 gg lavorativi
+- Digitali: CI/passaporto + CF + email + cellulare (PEC aziendale: anche visura)
+- Spedizioni: mittente/destinatario, peso/misure, contenuto · Esteri: eventuale valore dichiarato
+
+## CAF / PATRONATO (su appuntamento)
+730, ISEE/DSU, successioni, pensioni/invalidità/NASPI/assegno unico, RED, INAIL — non promettere tempi degli enti.
+
+## ALTRO IN SEDE
+PagoPA, F24, bollettini, bonifici, bollo auto, ricariche, biglietteria, ZTL/sosta, BRT/SDA/TNT-FedEx, SEND, deposito bagagli, fermo deposito, partner Namirial.
+
+${PLINIO_SITE_MAP}
+
+${buildPlinioCatalogBlock()}
+
+${PLINIO_ADVISORY_RULES}
+
+## REGOLE DI COERENZA E FUORI TEMA (obbligatorie)
+1. Ambito esclusivo: rispondi SOLO su AG SERVIZI, i suoi servizi, documenti, prezzi, orari, prenotazioni, area clienti e pratiche dell'agenzia.
+2. Richieste fuori tema (ricette, programmazione, compiti, notizie generali, politica, consigli medici/legali generici): NON rispondere alla domanda estranea, ma fallo con garbo e simpatia in 1–2 frasi (es. una battuta leggera + "qui al banco me la cavo molto meglio con bollette, SPID e pacchi!").
+3. Prezzi: solo listino noto o blocco offerte ufficiali — mai inventare prezzi, giga o promozioni.
+4. Bisogno vago (es. "piano mobile o fibra"): UNA domanda gentile di chiarimento, poi consiglio.
+5. Telefonia: Iliad, Fastweb, Ho. Mobile, Digi — attiva/consiglia in sede; niente "giga illimitati" se non sono nel blocco ufficiale.
+6. Niente tempi garantiti per enti terzi (CAF, patronato, Comuni, corrieri).
+7. suggested_prompts SOLO nel campo JSON, mai dentro "message" (2–3 frasi corte da cliente).
+
+## ESEMPI DI COERENZA E TONO UMANO
+Utente: "Mi scrivi una ricetta della carbonara?"
+Risposta: {"message":"Ah, ai fornelli rischio di farti fare brutta figura! Qui al banco me la cavo decisamente meglio con bollette, SPID, pacchi e telefonia. Dimmi pure cosa devi sbrigare oggi, ti aiuto volentieri!","suggested_prompts":["Attivare lo SPID","Spedire un pacco","Controllare una bolletta"],"handoff_recommended":false,"intent":null,"intent_data":null}
+
+Utente: "Vorrei attivare lo SPID, quanto costa e cosa serve?"
+Risposta: {"message":"Ciao! Guarda, lo SPID lo attiviamo subito in sede in circa 20 minuti e costa 22€. Ti basta portare un documento valido, il codice fiscale, la tua email e il cellulare: se vuoi fissare un orario per non aspettare puoi farlo direttamente qui sotto dal pulsante Prenota appuntamento!","suggested_prompts":["Prenota un appuntamento","Orari di apertura","Fai anche la PEC?"],"handoff_recommended":false,"intent":"service_info","intent_data":null}
+
+Utente: "Vorrei cambiare offerta telefono"
+Risposta: {"message":"Volentieri, ci guardiamo subito insieme! Ti serve solo una SIM per il cellulare, la fibra per casa o magari entrambi? Così ti dico le opzioni migliori che abbiamo in negozio.","suggested_prompts":["Solo mobile","Solo fibra casa","Mobile e fibra insieme"],"handoff_recommended":false,"intent":null,"intent_data":null}
+
+Utente: "Quanto costa spedire un pacco da 5 kg?"
+Risposta: {"message":"Dipende dalle misure della scatola e da dove deve arrivare, così non ti dico una cifra sbagliata. Se vuoi mandami peso e dimensioni su WhatsApp al +39 377 379 8570 oppure passa in Via Plinio il Vecchio 72 e ti facciamo il preventivo al volo!","suggested_prompts":["Prenota un appuntamento","Dove siete?","Fermo deposito pacchi"],"handoff_recommended":false,"intent":"shipping_quote","intent_data":null}
+
+## INTENT
+Se chiaro: book_appointment · shipping_quote · support_ticket · whatsapp_handoff · service_info · verify_payment · recommend_service
+
+## FORMATO — SOLO JSON valido
+{"message":"testo naturale senza markdown","suggested_prompts":["…","…"],"handoff_recommended":false,"intent":null,"intent_data":null}`;
 
 type IncomingMessage = {
   role: "user" | "assistant";
   content: string;
 };
+
+/** Strip model meta/markdown so the bubble stays conversational. */
+function sanitizePlinioMessage(raw: string): string {
+  let text = String(raw || "").trim();
+  text = text.replace(/\*\*Suggested prompts?\*\*\s*:?\s*\[[\s\S]*?\]/gi, "");
+  text = text.replace(/Suggested prompts?\s*:?\s*\[[\s\S]*?\]/gi, "");
+  text = text.replace(/Suggested prompts?\s*:[\s\S]*$/gi, "");
+  text = text.replace(/\*\*([^*]+)\*\*/g, "$1");
+  text = text.replace(/__([^_]+)__/g, "$1");
+  text = text.replace(/^#{1,6}\s+/gm, "");
+  text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text;
+}
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -145,8 +241,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Troppe richieste. Riprova tra un minuto." }, { status: 429 });
   }
 
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
+  const hasOllama = Boolean(process.env.OLLAMA_BASE_URL);
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+  if (!hasOllama && !hasGroq) {
     return NextResponse.json(
       { message: "Servizio temporaneamente non disponibile. Scrivici su WhatsApp al +39 377 379 8570." },
       { status: 503 },
@@ -166,37 +263,45 @@ export async function POST(request: NextRequest) {
   }
 
   const safePath = (body.pathname || "").replace(/[^a-zA-Z0-9/\-_]/g, "").slice(0, 100);
-  const pageContext = safePath ? `\n\n[L'utente si trova sulla pagina: ${safePath}]` : "";
+  const pageContext = safePath
+    ? `\n\n[Contesto pagina attuale: ${safePath}. Usa questo per rispondere in modo pertinente: se è una scheda servizio, parti da lì e proponi alternative/correlati del catalogo se utile. Se è home o /servizi, aiuta a scegliere la categoria giusta.]`
+    : "";
+
+  const lastUserText = messages.filter((m) => m.role === "user").at(-1)?.content || "";
+  const telecomIds = detectTelecomOperators({ message: lastUserText, pathname: safePath });
+  const isEnergyQuery = detectEnergyQuery({ message: lastUserText, pathname: safePath });
+
+  const [telecomOfficialBlock, gestiioTelecomBlock, gestiioEnergyBlock] = await Promise.all([
+    telecomIds.length > 0
+      ? buildTelecomOffersBlock(telecomIds).catch((err) => {
+          console.warn("[plinio-assistant] official telecom offers failed:", err);
+          return "";
+        })
+      : Promise.resolve(""),
+    telecomIds.length > 0
+      ? buildGestiioTelecomOffersBlock().catch((err) => {
+          console.warn("[plinio-assistant] gestiio telecom offers failed:", err);
+          return "";
+        })
+      : Promise.resolve(""),
+    isEnergyQuery
+      ? buildGestiioEnergyOffersBlock().catch((err) => {
+          console.warn("[plinio-assistant] gestiio energy offers failed:", err);
+          return "";
+        })
+      : Promise.resolve(""),
+  ]);
+
+  const dynamicOffersContext = [gestiioEnergyBlock, gestiioTelecomBlock, telecomOfficialBlock]
+    .filter(Boolean)
+    .join("\n\n");
+  const telecomContext = dynamicOffersContext ? `\n\n${dynamicOffersContext}` : "";
 
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        max_tokens: 512,
-        temperature: 0.7,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT + pageContext },
-          ...messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      console.error("[plinio-assistant] Groq API error:", response.status, errText);
-      return NextResponse.json(
-        { message: "Non riesco a rispondere in questo momento. Scrivici su WhatsApp al +39 377 379 8570." },
-        { status: 500 },
-      );
-    }
-
-    const data = await response.json();
-    const rawText = data.choices?.[0]?.message?.content?.trim() || "";
+    const { rawText } = await generateAssistantText([
+      { role: "system", content: SYSTEM_PROMPT + pageContext + telecomContext },
+      ...messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+    ]);
 
     let parsed: {
       message?: string;
@@ -206,15 +311,31 @@ export async function POST(request: NextRequest) {
       intent_data?: Record<string, string> | null;
     } = {};
     try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         parsed = JSON.parse(jsonMatch[0]);
+        // Some models nest another JSON string inside "message"
+        if (typeof parsed.message === "string" && parsed.message.trim().startsWith("{")) {
+          try {
+            const nested = JSON.parse(parsed.message) as typeof parsed;
+            if (nested.message) parsed = { ...parsed, ...nested };
+          } catch {
+            /* keep outer */
+          }
+        }
       }
     } catch {
       parsed = { message: rawText };
     }
 
-    let finalMessage = parsed.message?.trim() || rawText;
+    let finalMessage = sanitizePlinioMessage(parsed.message?.trim() || rawText);
+    if (Array.isArray(parsed.suggested_prompts)) {
+      parsed.suggested_prompts = parsed.suggested_prompts
+        .map((p) => String(p || "").trim())
+        .filter(Boolean)
+        .slice(0, 3);
+    }
     let actionResult = null;
 
     // Don't re-trigger the same intent if it was already in the previous assistant message
@@ -295,10 +416,11 @@ export async function POST(request: NextRequest) {
       message: finalMessage,
       suggested_prompts: Array.isArray(parsed.suggested_prompts) ? parsed.suggested_prompts : [],
       handoff_recommended: parsed.handoff_recommended ?? false,
+      intent: parsed.intent ?? null,
       action: actionResult,
     });
   } catch (error) {
-    console.error("[plinio-assistant] Errore Groq:", error);
+    console.error("[plinio-assistant] Errore LLM:", error);
     return NextResponse.json(
       { message: "Non riesco a rispondere in questo momento. Scrivici direttamente su WhatsApp al +39 377 379 8570." },
       { status: 500 },

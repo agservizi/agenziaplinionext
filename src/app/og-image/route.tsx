@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
+// Callers: OG/sitemap. API: ImageResponse. User: "procedi alla chiusura dei GAP"
+// Nodejs avoids Vercel Edge 1MB limit after next@16.4.6 upgrade.
+export const runtime = "nodejs";
 
 export async function GET() {
   return new ImageResponse(

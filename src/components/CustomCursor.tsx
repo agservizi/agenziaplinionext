@@ -108,10 +108,13 @@ export default function CustomCursor() {
     return () => mq.removeEventListener("change", handler);
   }, []);
 
+  // Callers: layout.tsx. T6 gap close. User: "procedi alla chiusura dei GAP"
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(pointer: coarse)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+    document.documentElement.classList.add("custom-cursor-active");
     setVisible(true);
 
     const onMove = (e: MouseEvent) => {
@@ -138,8 +141,17 @@ export default function CustomCursor() {
       }
     };
 
-    const onLeave = () => setVisible(false);
-    const onEnter = () => setVisible(true);
+    // Review: keep system cursor when leaving window (class must drop with overlay).
+    const onLeave = () => {
+      document.documentElement.classList.remove("custom-cursor-active");
+      setVisible(false);
+    };
+    const onEnter = () => {
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.documentElement.classList.add("custom-cursor-active");
+      }
+      setVisible(true);
+    };
 
     const onContextMenu = (e: MouseEvent) => {
       e.preventDefault();
@@ -176,6 +188,7 @@ export default function CustomCursor() {
     document.addEventListener("contextmenu", onContextMenu);
 
     return () => {
+      document.documentElement.classList.remove("custom-cursor-active");
       cancelAnimationFrame(raf.current);
       clearTimeout(toastTimer.current);
       window.removeEventListener("mousemove", onMove);
@@ -189,6 +202,7 @@ export default function CustomCursor() {
     };
   }, []);
 
+  // T6: reduced motion / no JS → system cursor (class never applied)
   if (prefersReducedMotion) return null;
   if (!visible) return null;
 

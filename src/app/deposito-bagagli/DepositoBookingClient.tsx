@@ -51,13 +51,11 @@ type FormState = "idle" | "loading" | "success" | "error";
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const INPUT_CLASS_PUBLIC =
-  "w-full rounded-2xl border border-white/10 bg-slate-900/60 px-4 py-3 text-sm text-white outline-none transition focus:border-cyan-400 placeholder:text-slate-500";
-
-const INPUT_CLASS_CLIENT =
+/* Callers: /deposito-bagagli + area-clienti. User: brutal editorial 100%. */
+const INPUT_CLASS =
   "w-full border border-[var(--ink)]/15 bg-[color-mix(in_srgb,var(--paper)_88%,white)] px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none transition placeholder:text-[var(--ink)]/35 focus:border-[#5E0ED7]";
 
-const CTA_CLIENT =
+const CTA_BRUTAL =
   "brutal-cta-ink w-full bg-[var(--ink)] px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[#5E0ED7] disabled:cursor-not-allowed disabled:opacity-60";
 
 /* ─── Animation wrappers ───────────────────────────────────────────── */
@@ -98,7 +96,7 @@ export default function DepositoBookingClient({
 }: DepositoBookingClientProps) {
   const router = useRouter();
   const isClient = tone === "client";
-  const inputClass = isClient ? INPUT_CLASS_CLIENT : INPUT_CLASS_PUBLIC;
+  const inputClass = INPUT_CLASS;
 
   /* Pricing */
   const [pricing, setPricing] = useState<PricingData | null>(null);
@@ -254,54 +252,25 @@ export default function DepositoBookingClient({
 
   /* ── Render ─────────────────────────────────────────────────────── */
 
-  const labelWrap = isClient
-    ? "block space-y-1.5"
-    : "space-y-2 text-sm text-slate-200";
-  const labelText = isClient
-    ? "block text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45"
-    : "";
-
-  const pricingCardClass = isClient
-    ? "border border-[var(--ink)]/12 bg-[var(--paper)] p-5 text-center"
-    : "rounded-2xl border border-white/10 bg-white/5 p-6 text-center backdrop-blur-md";
-
-  const pricingLabelClass = isClient
-    ? "text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45"
-    : "text-sm font-medium text-slate-400";
-
-  const pricingValueClass = isClient
-    ? "mt-2 text-2xl font-bold text-[var(--ink)]"
-    : "mt-2 text-3xl font-bold text-white";
-
-  const pricingUnitClass = isClient
-    ? "text-sm text-[var(--ink)]/50"
-    : "text-lg text-slate-400";
-
-  const formPanelClass = isClient
-    ? "border border-[var(--ink)]/12 bg-[var(--paper)] p-5 md:p-7"
-    : "mx-auto max-w-2xl rounded-2xl border border-white/10 bg-white/5 p-8 backdrop-blur-md sm:p-10";
-
-  const formTitleClass = isClient
-    ? "mb-6 text-lg font-bold text-[var(--ink)]"
-    : "mb-8 text-2xl font-bold text-white";
-
-  const infoBoxClass = isClient
-    ? "border border-[var(--ink)]/12 bg-[color-mix(in_srgb,var(--paper)_88%,white)] px-4 py-3"
-    : "rounded-xl border border-white/10 bg-slate-900/40 px-4 py-3";
-
-  const submitClass = isClient
-    ? CTA_CLIENT
-    : "w-full rounded-full bg-cyan-500 px-6 py-3.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-cyan-500/40 disabled:text-slate-950/60";
+  const labelWrap = "block space-y-1.5";
+  const labelText =
+    "block text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45";
+  const pricingCardClass =
+    "border border-[var(--ink)]/12 bg-white p-5 text-center";
+  const pricingLabelClass =
+    "text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--ink)]/45";
+  const pricingValueClass = "mt-2 text-2xl font-bold text-[var(--ink)]";
+  const pricingUnitClass = "text-sm text-[var(--ink)]/50";
+  const formPanelClass =
+    "border border-[var(--ink)]/12 bg-white p-5 md:p-7";
+  const formTitleClass = "mb-6 text-lg font-bold text-[var(--ink)]";
+  const infoBoxClass =
+    "border border-[var(--ink)]/12 bg-[color-mix(in_srgb,var(--paper)_88%,white)] px-4 py-3";
+  const submitClass = CTA_BRUTAL;
 
   const pricingStrip =
     pricing && (
-      <div
-        className={
-          isClient
-            ? "grid gap-3 sm:grid-cols-3"
-            : "mx-auto grid max-w-4xl gap-4 sm:grid-cols-3"
-        }
-      >
+      <div className="grid gap-3 sm:grid-cols-3">
         <FadeUp delay={0.1}>
           <div className={pricingCardClass}>
             <p className={pricingLabelClass}>Tariffa giornaliera</p>
@@ -348,17 +317,8 @@ export default function DepositoBookingClient({
     );
 
   const pricingErrorBlock = pricingError && (
-    <div
-      className={
-        isClient
-          ? "border border-rose-500/30 bg-rose-500/10 p-4 text-center"
-          : "mx-auto max-w-lg rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center"
-      }
-    >
-      <p
-        className={`text-sm ${isClient ? "text-rose-700" : "text-rose-300"}`}
-        role="alert"
-      >
+    <div className="border border-rose-500/30 bg-rose-500/10 p-4 text-center">
+      <p className="text-sm text-rose-700" role="alert">
         {pricingError}
       </p>
     </div>
@@ -443,32 +403,23 @@ export default function DepositoBookingClient({
           {bookingDate && (
             <div className={infoBoxClass}>
               {availLoading ? (
-                <p
-                  className={`text-sm ${isClient ? "text-[var(--ink)]/50" : "text-slate-400"}`}
-                >
+                <p className="text-sm text-[var(--ink)]/50">
                   Verifica disponibilita...
                 </p>
               ) : availability ? (
                 availability.available ? (
-                  <p
-                    className={`text-sm ${isClient ? "text-emerald-700" : "text-emerald-400"}`}
-                  >
+                  <p className="text-sm text-emerald-700">
                     Disponibile &mdash; {availability.spotsLeft} posti rimanenti
                     su {availability.capacity}
                   </p>
                 ) : (
-                  <p
-                    className={`text-sm ${isClient ? "text-rose-700" : "text-rose-400"}`}
-                    role="alert"
-                  >
+                  <p className="text-sm text-rose-700" role="alert">
                     Non disponibile per la data selezionata. Scegli
                     un&apos;altra data.
                   </p>
                 )
               ) : (
-                <p
-                  className={`text-sm ${isClient ? "text-[var(--ink)]/45" : "text-slate-500"}`}
-                >
+                <p className="text-sm text-[var(--ink)]/45">
                   Impossibile verificare la disponibilita.
                 </p>
               )}
@@ -513,21 +464,15 @@ export default function DepositoBookingClient({
 
           {pricing && bagCount >= 1 && (
             <div className={infoBoxClass}>
-              <p
-                className={`text-sm ${isClient ? "text-[var(--ink)]/70" : "text-slate-300"}`}
-              >
+              <p className="text-sm text-[var(--ink)]/70">
                 Totale stimato:{" "}
-                <span
-                  className={`font-semibold ${isClient ? "text-[var(--ink)]" : "text-white"}`}
-                >
+                <span className="font-semibold text-[var(--ink)]">
                   {(pricing.dailyRate * bagCount)
                     .toFixed(2)
                     .replace(".", ",")}{" "}
                   {pricing.currency}
                 </span>
-                <span
-                  className={isClient ? "text-[var(--ink)]/45" : "text-slate-500"}
-                >
+                <span className="text-[var(--ink)]/45">
                   {" "}
                   ({bagCount} {bagCount === 1 ? "borsa" : "borse"} x{" "}
                   {pricing.dailyRate.toFixed(2).replace(".", ",")}{" "}
@@ -544,10 +489,7 @@ export default function DepositoBookingClient({
           </button>
 
           {formError && (
-            <p
-              role="alert"
-              className={`text-sm ${isClient ? "text-rose-700" : "text-rose-300"}`}
-            >
+            <p role="alert" className="text-sm text-rose-700">
               {formError}
             </p>
           )}
@@ -569,57 +511,57 @@ export default function DepositoBookingClient({
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 pb-24 pt-32">
-      {/* ── Hero ──────────────────────────────────────────────────── */}
-      <Container className="mb-20 text-center">
-        <FadeUp>
-          <p className="mb-4 text-sm font-medium uppercase tracking-widest text-cyan-400">
-            Servizio deposito
-          </p>
-        </FadeUp>
+    <main className="bg-[var(--paper)] text-[var(--ink)]">
+      <div className="pb-24 pt-32">
+        <Container className="max-w-3xl space-y-10">
+          <FadeUp>
+            <header className="space-y-4 border-b border-[var(--ink)]/15 pb-10">
+              <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#5E0ED7]">
+                Servizio deposito
+              </p>
+              <h1 className="display-type text-4xl text-[var(--ink)] md:text-5xl">
+                Deposito bagagli
+              </h1>
+              <p className="text-lg font-semibold text-[#5E0ED7]">
+                Viaggia leggero.
+              </p>
+              <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink)]/65">
+                Lascia i tuoi bagagli in sicurezza presso la nostra sede in Via
+                Plinio il Vecchio 72, Castellammare di Stabia. Prenota online e
+                goditi la giornata senza pensieri.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <a
+                  href="#prenota-deposito"
+                  className="brutal-cta-ink inline-flex bg-[var(--ink)] px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white transition hover:bg-[#5E0ED7]"
+                >
+                  Prenota
+                </a>
+                <Link
+                  href="/fermo-deposito"
+                  className="inline-flex border border-[var(--ink)]/20 bg-white px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-[var(--ink)] transition hover:border-[#5E0ED7] hover:text-[#5E0ED7]"
+                >
+                  Fermo deposito
+                </Link>
+              </div>
+            </header>
+          </FadeUp>
 
-        <FadeUp delay={0.1}>
-          <h1 className="text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
-            Deposito Bagagli
-          </h1>
-        </FadeUp>
+          {pricingStrip}
+          {pricingErrorBlock}
 
-        <FadeUp delay={0.2}>
-          <p className="mt-4 text-2xl font-semibold sm:text-3xl">
-            <span className="bg-gradient-to-r from-[#5E0ED7] via-cyan-400 to-[#22d3ee] bg-clip-text text-transparent">
-              Viaggia leggero.
-            </span>
-          </p>
-        </FadeUp>
+          <div id="prenota-deposito">{bookingForm}</div>
 
-        <FadeUp delay={0.3}>
-          <p className="mx-auto mt-6 max-w-xl text-base text-slate-400">
-            Lascia i tuoi bagagli in sicurezza presso la nostra sede in Via
-            Plinio il Vecchio 72, Castellammare di Stabia. Prenota online e
-            goditi la giornata senza pensieri.
-          </p>
-        </FadeUp>
-      </Container>
-
-      {pricing && <Container className="mb-16">{pricingStrip}</Container>}
-
-      {pricingError && (
-        <Container className="mb-16">{pricingErrorBlock}</Container>
-      )}
-
-      <Container>{bookingForm}</Container>
-
-      {/* ── Quick links ───────────────────────────────────────────── */}
-      <Container className="mt-12 text-center">
-        <FadeUp delay={0.1}>
-          <Link
-            href="/deposito-bagagli/i-miei-depositi"
-            className="text-sm text-cyan-400 underline decoration-cyan-400/30 underline-offset-4 transition hover:text-cyan-300"
-          >
-            Hai gia una prenotazione? Controlla i tuoi depositi
-          </Link>
-        </FadeUp>
-      </Container>
+          <FadeUp delay={0.1}>
+            <Link
+              href="/deposito-bagagli/i-miei-depositi"
+              className="inline-flex text-sm font-medium text-[#5E0ED7] underline-offset-2 hover:underline"
+            >
+              Hai gia una prenotazione? Controlla i tuoi depositi
+            </Link>
+          </FadeUp>
+        </Container>
+      </div>
     </main>
   );
 }

@@ -1,67 +1,42 @@
-# Architecture — AG SERVIZI Dashboard + Commerce
+# Architecture — agenziaplinio.it (as shipped)
+
+> Updated 2026-11-12 (gap audit D1). Callers: eng onboarding. User: chiusura GAP.
+> Saleor/shop claims apply only if those directories exist in the tree.
 
 ## Overview
 
-One product surface:
+| Surface | Stack | Status |
+|---------|--------|--------|
+| Marketing site | Next.js 16 App Router → Vercel | Live |
+| Booking / calendar / pricing MySQL | Express `booking-backend/server.js` (:3001) | Live |
+| Legacy APIs | PHP (:8089) via selective rewrites in `next.config.ts` | Shrinking |
+| `/area-clienti` | httpOnly `ag_customer_session` + legacy Bearer JWT (`/auth/bridge`) | Dual-read |
+| `/area-admin` | Keystatic CMS + `ag_staff_session` | CMS live; not full ops console |
+| Shop / Saleor | Historical docs; `storefront/` + `docker/saleor` not in tree | Not shipped |
 
-| Surface | Stack |
-|---------|--------|
-| Marketing site | Next.js App Router (this repo root) |
-| `/shop` | Saleor **Paper** storefront in `storefront/` (`basePath: /shop`) + bridge PLP in root app |
-| `/area-clienti` | Kiranism-style shell + httpOnly customer session |
-| `/area-admin` | Kiranism-style shell + httpOnly staff session + Saleor BFF |
+## Dual backend
 
-## Commerce
+1. **Next.js** — UI + App Router API routes.
+2. **Express booking-backend** — Google Calendar, MySQL ops, Stripe/PayHip webhooks.
+3. **PHP** — remaining rewrites. **Plinio is Next-only** (`/api/public/plinio-assistant`).
 
-- **Source of truth:** Saleor Commerce **self-host on NAS** (Docker Compose in `docker/saleor/`)
-- Docs: [`docs/saleor-nas.md`](saleor-nas.md)
-- Payments shop: Stripe via Saleor payment apps
-- Legacy servizi (spedizioni, visure, CAF…): existing Stripe Checkout
+Static export (`NEXT_STATIC_EXPORT=true`) disables API/rewrites. Functional prod = Vercel.
 
-## Identity
+## Auth
 
-- Single customer identity: `client_portal_users`
-- Bridge table: `saleor_customer_links`
-- Cookies: `ag_customer_session`, `ag_staff_session` (httpOnly, Secure in prod)
-- Cutover: `/auth/bridge` syncs legacy localStorage tokens → cookies
-- Middleware (`src/proxy.ts`) protects `/area-clienti/*` and `/area-admin/*`
+- Cookies: `ag_customer_session`, `ag_staff_session` (`src/lib/auth/session.ts`).
+- Cutover: `/auth/bridge` syncs legacy localStorage → cookies.
+- Middleware / `src/proxy.ts` protects portal routes.
+- SEND: `requireSendClientIdentity` accepts cookie → Bearer → guest.
 
-## Security (max)
+## Pricing / payments
 
-See plan §17. Highlights:
+MySQL pricing rules; Stripe Checkout via `src/lib/stripe-checkout.ts`. Admin pricing CRUD is not in Keystatic area-admin (gap A7). CAF finalize may still be PHP.
 
-- Server-side RBAC (`CUSTOMER` / `OPERATOR` / `ADMIN` / `SUPERADMIN`)
-- Anti-IDOR on customer resources
-- Saleor `SALEOR_APP_TOKEN` server-only
-- Webhooks fail closed without signature (`/api/webhooks/saleor`)
-- Digital downloads: signed entitlements (`shop_digital_entitlements`)
+## AI (Plinio)
 
-## Home shop widget
+Groq primary (`PLINIO_AI_PROVIDER=groq`); Ollama NAS fallback + `OLLAMA_API_KEY`. Knowledge: `src/lib/plinio-knowledge.ts`.
 
-`ShopHomeSection` renders only if Saleor returns `totalCount >= 1`. Uses shared `ShopProductCard` (same UI language as `/shop`).
+## Env
 
-## Area Admin inventory
-
-Shop modules under `/area-admin/*` with BFF mutations (`/api/admin/shop/**`): prodotti create/publish/archive, categorie, inventario, coupon, ordini cancel/refund, entitlement revoke/reissue, plus gap legacy (clienti enable/disable/reset, registrazioni approve/reject, staff CRUD, impostazioni write).
-
-## Area Clienti inventory
-
-Shop post-acquisto + account actions: addresses CRUD, notification prefs write, signed downloads, forgot/reset password end-to-end. Orders mirrored from Saleor webhooks.
-
-## Env (site)
-
-```
-NEXT_PUBLIC_SALEOR_API_URL=https://saleor.example/graphql/
-NEXT_PUBLIC_SALEOR_CHANNEL=default-channel
-SALEOR_APP_TOKEN=
-SALEOR_WEBHOOK_SECRET=
-CLIENT_PORTAL_SESSION_SECRET=
-ADMIN_PORTAL_SESSION_SECRET=
-NEXT_PUBLIC_SHOP_HOME_WIDGET=1
-```
-
-## Rollback
-
-- Feature branch `feature/dashboard-commerce-integration`
-- Disable shop widget: `NEXT_PUBLIC_SHOP_HOME_WIDGET=0`
-- Auth dual-read via `/auth/bridge` until localStorage retired
+See root `.env.example` (placeholders only).

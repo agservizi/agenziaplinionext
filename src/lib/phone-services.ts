@@ -39,8 +39,8 @@ export const phoneServiceDetails: PhoneServiceDetail[] = [
     ],
     officialSources: [
       {
-        label: "Offerte mobile iliad (es. TOP 250 PLUS)",
-        url: "https://www.iliad.it/offerta-iliad-top250plus-999.html",
+        label: "Offerte mobile iliad (GIGA 150/200/250)",
+        url: "https://www.iliad.it/offerte-iliad-mobile.html",
       },
       {
         label: "Offerta fibra iliad (iliadbox Wi-Fi 7 e condizioni)",
@@ -84,7 +84,7 @@ export const phoneServiceDetails: PhoneServiceDetail[] = [
     officialSources: [
       {
         label: "Offerte Fastweb mobile",
-        url: "https://www.fastweb.it/mobile/",
+        url: "https://www.fastweb.it/adsl-fibra-ottica/offerta-mobile/",
       },
       {
         label: "Offerte Fastweb internet casa",
@@ -122,12 +122,8 @@ export const phoneServiceDetails: PhoneServiceDetail[] = [
     ],
     officialSources: [
       {
-        label: "Offerte ho. Mobile",
-        url: "https://www.ho-mobile.it/offerte.html",
-      },
-      {
-        label: "Copertura ho. Mobile",
-        url: "https://www.ho-mobile.it/copertura.html",
+        label: "Tutte le offerte ho. Mobile",
+        url: "https://www.ho-mobile.it/tutte-le-offerte",
       },
       {
         label: "Sito ufficiale ho. Mobile",
@@ -161,11 +157,15 @@ export const phoneServiceDetails: PhoneServiceDetail[] = [
     ],
     officialSources: [
       {
-        label: "Sito ufficiale DIGI Mobil",
-        url: "https://www.digimobil.it/",
+        label: "Offerte DIGI (fibra + mobile)",
+        url: "https://www.digi.it/it/offerte",
       },
       {
-        label: "Offerte DIGI Mobil",
+        label: "DIGI Mobile",
+        url: "https://www.digi.it/it/mobile",
+      },
+      {
+        label: "Digi Mobil offerte",
         url: "https://www.digimobil.it/offerte/",
       },
     ],

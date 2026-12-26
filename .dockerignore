@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+deploy-out
+.git
+.vscode
+*.zip
+*.log
+.env.local
+.env.vercel
+booking-backend/node_modules

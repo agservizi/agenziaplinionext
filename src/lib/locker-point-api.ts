@@ -5,8 +5,18 @@ export const LOCKER_POINT_API_BASE = (
   "https://gestiio.agenziaplinio.it/api/public/locker-point"
 ).replace(/\/+$/, "");
 
+/**
+ * Callers: src/app/api/locker-point/* (pricing/availability/book/checkout).
+ * Upstream: Gestiio /api/public/locker-point. Header aligned with deposito-bagagli-api.
+ * User: "procedi" — fix fermo deposito 401 API key.
+ */
 export function getLockerPointApiKey(): string {
-  return String(process.env.GESTIIO_LOCKER_API_KEY || "").trim();
+  return (
+    process.env.GESTIIO_LOCKER_API_KEY?.trim() ||
+    process.env.LOCKER_POINT_API_KEY?.trim() ||
+    process.env.GESTIIO_FERMO_API_KEY?.trim() ||
+    ""
+  );
 }
 
 export function lockerPointHeaders(
@@ -18,7 +28,7 @@ export function lockerPointHeaders(
     ...extra,
   };
   if (key) {
-    headers["X-Api-Key"] = key;
+    headers["x-api-key"] = key;
   }
   return headers;
 }

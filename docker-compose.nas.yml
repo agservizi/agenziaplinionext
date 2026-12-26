@@ -1,0 +1,41 @@
+networks:
+  default:
+    external: true
+    name: agenziaplinio-backend_default
+
+services:
+  booking-backend:
+    build:
+      context: ./booking-backend
+      dockerfile: Dockerfile
+    container_name: agenziaplinio-booking
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      BOOKING_BACKEND_PORT: 3001
+    ports:
+      - "127.0.0.1:3016:3001"
+      - "192.168.1.50:3016:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agenziaplinio-web
+    restart: unless-stopped
+    depends_on:
+      - booking-backend
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      BOOKING_BACKEND_URL: http://booking-backend:3001
+      NEXT_PUBLIC_BOOKING_API_BASE: https://booking.agenziaplinio.it
+    ports:
+      - "127.0.0.1:3015:3000"
+      - "192.168.1.50:3015:3000"

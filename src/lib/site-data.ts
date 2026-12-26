@@ -42,6 +42,7 @@ export const navigation = [
   { label: "Home", href: "/" },
   { label: "Chi Siamo", href: "/chi-siamo" },
   { label: "Servizi", href: "/servizi" },
+  { label: "Rete Affiliati", href: "/rete-affiliati" },
   { label: "Area Clienti", href: "/area-clienti" },
   { label: "Web Agency", href: "/web-agency" },
   { label: "Consulenza", href: "/consulenza" },
@@ -50,19 +51,19 @@ export const navigation = [
 
 export const values = [
   {
-    title: "Affidabilità",
+    title: "Parliamo chiaro",
     description:
-      "Ti diciamo come stanno le cose, quanto costa e quanto ci vuole. Niente sorprese dopo la firma.",
+      "Ti diciamo subito quanto costa, quanto tempo ci vuole e se conviene davvero. Nessuna sorpresa dopo la firma.",
   },
   {
-    title: "Velocità",
+    title: "Tempi da sportello vero",
     description:
-      "SPID in 20 minuti, bollettini in 5. Se puoi farlo oggi, lo facciamo oggi.",
+      "Uno SPID si fa in 20 minuti, un bollettino in 5. Se una cosa si può chiudere oggi, non la rimandiamo a domani.",
   },
   {
-    title: "Consulenza su misura",
+    title: "Guardiamo i tuoi numeri",
     description:
-      "Guardiamo le tue bollette, i tuoi consumi, la tua situazione. Poi ti consigliamo quello che conviene a te.",
+      "Ci porti la bolletta o il contratto che hai già, lo leggiamo riga per riga e ti consigliamo solo quello che ti fa risparmiare.",
   },
 ];
 

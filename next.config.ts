@@ -6,7 +6,7 @@ const staticExportEnabled =
 const localPhpApiOrigin = process.env.LOCAL_PHP_API_ORIGIN || "http://localhost:8089";
 
 const nextConfig: NextConfig = {
-  ...(staticExportEnabled ? { output: "export" as const } : {}),
+  ...(staticExportEnabled ? { output: "export" as const } : { output: "standalone" as const }),
   trailingSlash: staticExportEnabled,
   serverExternalPackages: ["mysql2", "resend"],
   transpilePackages: [
@@ -52,10 +52,7 @@ const nextConfig: NextConfig = {
         source: "/api/admin-auth/session",
         destination: `${localPhpApiOrigin}/api/admin-auth/session.php`,
       },
-      {
-        source: "/api/public/plinio-assistant",
-        destination: `${localPhpApiOrigin}/api/public/plinio-assistant.php`,
-      },
+      // A6: Plinio = Next route only (no PHP rewrite). User: chiusura GAP.
       {
         source: "/api/client-area/requests",
         destination: `${localPhpApiOrigin}/api/client-area/requests.php`,
@@ -64,15 +61,7 @@ const nextConfig: NextConfig = {
         source: "/api/client-area/visure/openapi",
         destination: `${localPhpApiOrigin}/api/client-area/visure/openapi.php`,
       },
-      // visure/history|checkout|pricing: Next App Router routes (no PHP :8089 rewrite)
-      {
-        source: "/api/client-area/visure/checkout",
-        destination: `${localPhpApiOrigin}/api/client-area/visure/checkout.php`,
-      },
-      {
-        source: "/api/client-area/visure/pricing",
-        destination: `${localPhpApiOrigin}/api/client-area/visure/pricing.php`,
-      },
+      // A8: visure checkout/pricing served by Next App Router (no PHP rewrite)
       {
         source: "/api/client-area/fotocopie/checkout",
         destination: `${localPhpApiOrigin}/api/client-area/fotocopie/checkout.php`,

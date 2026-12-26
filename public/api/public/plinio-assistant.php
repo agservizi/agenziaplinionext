@@ -1,4 +1,5 @@
 <?php
+// DEPRECATED A6: Next owns /api/public/plinio-assistant. Rewrite removed. User: chiusura GAP.
 
 declare(strict_types=1);
 

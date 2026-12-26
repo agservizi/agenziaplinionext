@@ -10,18 +10,18 @@ const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const steps = [
   {
     label: "01",
-    title: "Leggiamo l’avviso",
-    description: "Controlliamo IUN, scadenze, ente mittente e documenti richiesti.",
+    title: "Controlliamo l’avviso",
+    description: "Verifichiamo codice IUN, chi ti scrive e quali documenti servono davvero.",
   },
   {
     label: "02",
-    title: "Prepariamo la pratica",
-    description: "Verifichiamo identità, deleghe e allegati prima dell’invio.",
+    title: "Prepariamo gli allegati",
+    description: "Sistemiamo deleghe, documento e file prima dell’invio così non torni due volte.",
   },
   {
     label: "03",
-    title: "Seguiamo l’esito",
-    description: "La richiesta resta tracciata fino alla chiusura della lavorazione.",
+    title: "Restiamo sul pezzo",
+    description: "Puoi controllare a che punto è la pratica o passare a chiederci aggiornamenti.",
   },
 ];
 
@@ -88,8 +88,6 @@ export default function HomeSendSection() {
       className="relative overflow-hidden bg-[#11102a] py-24 text-white md:py-32"
     >
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="absolute -left-40 top-0 h-[420px] w-[420px] rounded-full bg-[#5E0ED7]/30 blur-[130px]" />
-        <div className="absolute -right-40 bottom-0 h-[420px] w-[420px] rounded-full bg-[#22D3EE]/15 blur-[140px]" />
         <div className="absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:48px_48px]" />
       </div>
 
@@ -105,24 +103,23 @@ export default function HomeSendSection() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-none bg-cyan-300 opacity-60 motion-reduce:animate-none" />
                 <span className="relative inline-flex h-2 w-2 rounded-none bg-cyan-300" />
               </span>
-              Nuovo servizio
+              Servizio attivo in sede
             </div>
 
             <p className="mb-4 text-sm font-semibold text-violet-300">
-              Hai ricevuto una notifica SEND?
+              Ti è arrivata una raccomandata digitale SEND?
             </p>
             <h2
               id="send-home-title"
               className="max-w-3xl pb-2 text-4xl font-black leading-[1.08] tracking-[-0.035em] sm:text-5xl md:text-6xl"
             >
-              Dall’avviso alla pratica,
+              Portaci l’avviso,
               <span className="block pb-[0.12em] bg-linear-to-r from-cyan-300 via-white to-violet-300 bg-clip-text text-transparent">
-                senza perderti un passaggio.
+                alla pratica pensiamo noi.
               </span>
             </h2>
             <p className="mt-7 max-w-2xl text-base leading-7 text-slate-300 md:text-lg">
-              Ti aiutiamo a verificare la notifica digitale, preparare i documenti e
-              seguire la richiesta. Sai subito cosa serve, cosa manca e a che punto siamo.
+              Tra codici IUN, SPID e scadenze è facile perdersi un pezzo. Guardiamo insieme la notifica, prepariamo i documenti e teniamo traccia della pratica finché non è chiusa.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -150,7 +147,7 @@ export default function HomeSendSection() {
           >
             <div className="relative rounded-none border border-white/12 bg-white/[0.07] p-5 shadow-2xl backdrop-blur-sm sm:p-8">
               <div className="absolute left-7 top-7 z-10 rounded-none border border-violet-300/25 bg-[#171334]/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200">
-                Notifica tracciata
+                Pratica seguita
               </div>
               <SendMark />
               <div className="grid gap-2 sm:grid-cols-3">

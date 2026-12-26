@@ -6,12 +6,12 @@ import { getYearsActive } from "@/lib/site-data";
 import { getCmsHome, getCmsMarqueeItems } from "@/lib/cms/server";
 
 const FALLBACK = {
-  headingWords: ["TUTTI I TUOI SERVIZI.", "IN UN UNICO POSTO"],
-  tagline: "Bollette, SPID, energia, spedizioni e siti web.\nQui li trovi tutti, senza girare.",
+  headingWords: ["TUTTO QUELLO CHE", "TI SERVE, FATTO", "DI PERSONA"],
+  tagline: "Porti i fogli, guardiamo insieme cosa conviene e chiudiamo la pratica.\nSenza file infinite e senza call center.",
   description:
-    "Pagamenti, telefonia, energia, spedizioni, SPID, PEC e siti web. In Via Plinio il Vecchio 72 a Castellammare di Stabia, dal 2016.",
-  ctaText: "Contattaci",
-  ctaHref: "/contatti",
+    "In Via Plinio il Vecchio 72 a Castellammare di Stabia dal 2016: pagamenti, luce e gas, telefonia, SPID, spedizioni e siti web.",
+  ctaText: "Entra in Area Clienti",
+  ctaHref: "/area-clienti",
   stats: [
     { value: "500", label: "Clienti\nAttivi" },
     { value: "30", label: "Servizi\nGestiti" },

@@ -511,7 +511,8 @@ export function clientFallbackReply(question, history = []) {
     return "Per la firma digitale in genere servono documento valido, tessera sanitaria/codice fiscale, email e cellulare attivi, con smartphone per OTP e riconoscimento.";
   }
   if (includesAny(q, ["fastweb", "iliad", "cambio operatore", "migrazione", "confront", "quale operatore", "scegliere"])) {
-    return "Certo. Possiamo aiutarti a confrontare Fastweb e Iliad in base a copertura, uso (voce/dati/fibra) e budget. In genere servono documento, codice fiscale e numero da migrare (se presente). Se vuoi, dimmi se ti interessa mobile o casa.";
+    // Callers: PlinioAssistantChat offline fallback. User: risposta naturale su mobile/fibra.
+    return "Ok, ti aiuto volentieri. Ti serve solo il mobile, solo la fibra di casa, o tutte e due? Dimmi quello e ti indico le opzioni che attiviamo in sede (Iliad, Fastweb, Ho. e Digi).";
   }
   if (scope === "telefonia" && includesAny(q, ["quali gestori", "gestori", "operatori"])) {
     return "Per telefonia possiamo supportarti su Fastweb, Iliad, Ho. Mobile e Digi Mobile. Possiamo confrontarli in base a copertura, budget e tipo di utilizzo.";

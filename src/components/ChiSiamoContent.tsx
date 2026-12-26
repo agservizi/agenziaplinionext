@@ -29,10 +29,10 @@ function GradientDraw({ delay = 0, className = "" }: { delay?: number; className
 
 /* ─── Data ──────────────────────────────────────────────────────────── */
 const timeline = [
-  { year: "2016", title: "Si apre.", desc: "Via Plinio 72. Primo giorno, prime pratiche, primi clienti che tornano." },
-  { year: "2019", title: "Cresciamo.", desc: "Telefonia, energia, pagamenti. Il passaparola batte qualsiasi pubblicità." },
-  { year: "2022", title: "Digitalizziamo.", desc: "SPID, PEC, firma digitale, web agency. I clienti chiedono, noi facciamo." },
-  { year: "Oggi", title: "Siamo ancora qui.", desc: "500+ clienti attivi, 30+ servizi. Stessa agenzia, stesso numero." },
+  { year: "2016", title: "Apriamo in Via Plinio.", desc: "Via Plinio 72. Primo giorno, prime pratiche, primi clienti di quartiere che tornano." },
+  { year: "2019", title: "Il passaparola.", desc: "Telefonia, energia, pagamenti. La gente ci manda amici e parenti, che vale più di qualsiasi pubblicità." },
+  { year: "2022", title: "SPID, PEC e siti web.", desc: "Quando i servizi pubblici diventano digitali, iniziamo a seguire anche SPID, firma digitale e siti per le attività locali." },
+  { year: "Oggi", title: "Sempre allo stesso posto.", desc: "Oltre 500 clienti seguiti e più di 30 servizi gestiti. Stessa agenzia, stesso numero di telefono." },
 ];
 
 const VALUE_ICONS = [

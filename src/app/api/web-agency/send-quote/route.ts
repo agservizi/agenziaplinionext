@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
+          model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
           max_tokens: 300,
           temperature: 0.5,
           messages: [

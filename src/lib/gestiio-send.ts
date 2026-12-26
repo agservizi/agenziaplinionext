@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
 import { getPool } from "@/lib/db";
+// Callers: SEND API routes under src/app/api/client-area/send/*
+// User: "procedi alla chiusura dei GAP" — A4 cookie session
+import {
+  CUSTOMER_SESSION_COOKIE,
+  verifySessionToken,
+} from "@/lib/auth/session";
 
 const DEFAULT_BASE_URL = "https://gestiio.agenziaplinio.it/api/public/send";
 export const SEND_GUEST_COOKIE = "ag_send_guest";
@@ -86,7 +92,19 @@ export function readSendGuestIdentity(request: Request) {
   return `guest:${id}`;
 }
 
+function identityFromCustomerSession(request: Request) {
+  const cookieToken = cookieValue(request, CUSTOMER_SESSION_COOKIE);
+  const session = verifySessionToken(cookieToken, "customer");
+  if (!session?.username) return null;
+  const username = session.username.trim().toLowerCase();
+  return `${session.userId || "username"}:${username}`;
+}
+
 export async function requireSendClientIdentity(request: Request) {
+  // Prefer httpOnly cookie session (Wave 1 A4), then legacy Bearer JWT, then guest.
+  const fromCookie = identityFromCustomerSession(request);
+  if (fromCookie) return fromCookie;
+
   const token = bearerToken(request);
   if (!token) return readSendGuestIdentity(request) || null;
 
@@ -138,10 +156,28 @@ export async function linkSendRequest(
 
 export async function clientOwnsSendRequest(clientIdentity: string, uuid: string) {
   await ensureSendClientRequestsTable();
+  // Exact match first; also tolerate userId null↔number flip (…:username).
+  const colon = clientIdentity.lastIndexOf(":");
+  const usernameSuffix =
+    colon > 0 && !clientIdentity.startsWith("guest:")
+      ? clientIdentity.slice(colon + 1)
+      : "";
   const [rows] = await getPool().execute(
-    `SELECT id FROM gestiio_send_client_requests
-     WHERE client_identity = ? AND send_uuid = ? LIMIT 1`,
-    [clientIdentity, uuid],
+    usernameSuffix
+      ? `SELECT id FROM gestiio_send_client_requests
+         WHERE send_uuid = ?
+           AND (client_identity = ? OR client_identity = ? OR client_identity LIKE ?)
+         LIMIT 1`
+      : `SELECT id FROM gestiio_send_client_requests
+         WHERE client_identity = ? AND send_uuid = ? LIMIT 1`,
+    usernameSuffix
+      ? [
+          uuid,
+          clientIdentity,
+          `username:${usernameSuffix}`,
+          `%:${usernameSuffix}`,
+        ]
+      : [clientIdentity, uuid],
   );
   return Array.isArray(rows) && rows.length > 0;
 }

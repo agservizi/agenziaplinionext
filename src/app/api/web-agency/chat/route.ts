@@ -4,6 +4,8 @@ import { getPool } from "@/lib/db";
 export const runtime = "nodejs";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
+const DEFAULT_OLLAMA_MODEL = "llama3.2";
 
 // Gap 5: Simple in-memory rate limiter
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -90,36 +92,88 @@ type IncomingMessage = {
   content: string;
 };
 
-async function callGroq(plan: string, messages: IncomingMessage[], groqKey: string) {
+async function callLlm(
+  plan: string,
+  messages: IncomingMessage[],
+  opts: {
+    url: string;
+    apiKey?: string;
+    extraHeaders?: Record<string, string>;
+    model: string;
+    timeoutMs: number;
+    label: string;
+  },
+) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(opts.extraHeaders || {}),
+  };
+  if (opts.apiKey) headers.Authorization = `Bearer ${opts.apiKey}`;
 
-  const response = await fetch(GROQ_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${groqKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 512,
-      temperature: 0.7,
-      messages: [
-        { role: "system", content: buildSystemPrompt(plan) },
-        ...messages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
-      ],
-    }),
-    signal: controller.signal,
-  });
+  try {
+    const response = await fetch(opts.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: opts.model,
+        max_tokens: 512,
+        temperature: 0.7,
+        messages: [
+          { role: "system", content: buildSystemPrompt(plan) },
+          ...messages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+        ],
+      }),
+      signal: controller.signal,
+    });
 
-  clearTimeout(timeout);
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`${opts.label} ${response.status}: ${errText.slice(0, 240)}`);
+    }
 
-  if (!response.ok) {
-    throw new Error(`Groq ${response.status}`);
+    const data = await response.json();
+    return (data.choices?.[0]?.message?.content?.trim() || "") as string;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function generateWebAgencyText(plan: string, messages: IncomingMessage[]) {
+  const groqKey = process.env.GROQ_API_KEY || "";
+  const groqModel = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+  const ollamaBase = (process.env.OLLAMA_BASE_URL || "").replace(/\/$/, "");
+  const ollamaKey = process.env.OLLAMA_API_KEY || "";
+  const ollamaModel = process.env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL;
+  const ollamaTimeout = Number(process.env.OLLAMA_TIMEOUT_MS || 20000);
+
+  if (groqKey) {
+    try {
+      return await callLlm(plan, messages, {
+        url: GROQ_API_URL,
+        apiKey: groqKey,
+        model: groqModel,
+        timeoutMs: 20000,
+        label: "groq",
+      });
+    } catch (err) {
+      console.warn("[web-agency-chat] Groq unavailable, fallback Ollama:", err);
+      if (!ollamaBase) throw err;
+    }
   }
 
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content?.trim() || "";
+  if (!ollamaBase) {
+    throw new Error("No LLM provider configured");
+  }
+
+  return callLlm(plan, messages, {
+    url: `${ollamaBase}/chat/completions`,
+    extraHeaders: ollamaKey ? { "X-Ollama-Key": ollamaKey } : undefined,
+    model: ollamaModel,
+    timeoutMs: Number.isFinite(ollamaTimeout) ? ollamaTimeout : 20000,
+    label: "ollama",
+  });
 }
 
 function parseResponse(rawText: string) {
@@ -201,8 +255,9 @@ export async function POST(request: NextRequest) {
 
   const n8nWebhookUrl = process.env.N8N_WEB_AGENCY_WEBHOOK_URL;
   const groqKey = process.env.GROQ_API_KEY;
+  const hasOllama = Boolean(process.env.OLLAMA_BASE_URL);
 
-  if (!groqKey && !n8nWebhookUrl) {
+  if (!groqKey && !n8nWebhookUrl && !hasOllama) {
     return NextResponse.json(
       { message: "Servizio temporaneamente non disponibile. Contattaci su WhatsApp al +39 377 379 8570." },
       { status: 503 },
@@ -238,38 +293,35 @@ export async function POST(request: NextRequest) {
       clearTimeout(timeout);
       if (res.ok) {
         const data = await res.json();
-        const result = {
-          message: data.message || "",
-          lead_ready: data.lead_ready || false,
-          lead_data: data.lead_data || null,
-        };
+        const n8nMessage = typeof data.message === "string" ? data.message.trim() : "";
+        if (n8nMessage) {
+          const result = {
+            message: n8nMessage,
+            lead_ready: data.lead_ready || false,
+            lead_data: data.lead_data || null,
+          };
 
-        // Gap 6+7: Save and send quote on lead ready
-        if (result.lead_ready && result.lead_data) {
-          const conversation = messages.map((m) => `${m.role}: ${m.content}`).join("\n");
-          await saveConversation(plan, messages, result.lead_data);
-          const origin = request.headers.get("origin") || request.nextUrl.origin;
-          sendQuoteEmail(result.lead_data, conversation, origin);
+          // Gap 6+7: Save and send quote on lead ready
+          if (result.lead_ready && result.lead_data) {
+            const conversation = messages.map((m) => `${m.role}: ${m.content}`).join("\n");
+            await saveConversation(plan, messages, result.lead_data);
+            const origin = request.headers.get("origin") || request.nextUrl.origin;
+            sendQuoteEmail(result.lead_data, conversation, origin);
+          }
+
+          return NextResponse.json(result);
         }
-
-        return NextResponse.json(result);
       }
     } catch {
       // fallback to direct Groq
     }
   }
 
-  // Direct Groq path
-  if (!groqKey) {
-    return NextResponse.json(
-      { message: "Non riesco a rispondere. Scrivici su WhatsApp al +39 377 379 8570." },
-      { status: 500 },
-    );
-  }
-
+  // Direct LLM path (Groq → Ollama), same stack as Plinio
   try {
-    rawText = await callGroq(plan, messages, groqKey);
+    rawText = await generateWebAgencyText(plan, messages);
   } catch (error) {
+    console.error("[web-agency-chat] LLM error:", error);
     const isTimeout = error instanceof Error && error.name === "AbortError";
     return NextResponse.json(
       {

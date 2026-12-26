@@ -21,10 +21,10 @@ export default function Footer() {
         <div className="mb-16 flex flex-col items-start gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <h3 className="display-type text-[clamp(2.5rem,8vw,5.5rem)] leading-none">
-              Pronto a iniziare?
+              Hai una pratica da sbrigare?
             </h3>
             <p className="mt-3 text-sm text-[var(--ink)]/55">
-              Consulenza gratuita, senza impegno. Dal 2016.
+              Scrivici su WhatsApp o passa in Via Plinio il Vecchio 72. Ti rispondiamo noi.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

@@ -106,6 +106,7 @@ body {
   background-color: var(--ag-accent);
 }
 
+/* Index rows: force child text contrast on hover (Tailwind text-* utilities otherwise keep ink/white) */
 .service-index-item {
   border-top: 1px solid rgba(11, 17, 32, 0.1);
   transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
@@ -117,21 +118,54 @@ body {
   color: #fff;
   padding-left: 1.5rem;
 }
+.service-index-item:hover,
+.service-index-item:hover * {
+  color: #fff !important;
+}
+/* On ink panels: invert to paper/ink so text stays readable */
+.service-index-item--on-ink {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+.service-index-item--on-ink:hover {
+  background-color: #fff;
+  color: var(--ink);
+}
+.service-index-item--on-ink:hover,
+.service-index-item--on-ink:hover * {
+  color: var(--ink) !important;
+}
 
 * {
   box-sizing: border-box;
 }
 
+/* Callers: CustomCursor sets html.custom-cursor-active. T6. User: chiusura GAP */
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  * { cursor: none; }
-  a, button, [role="button"], input, select, textarea, label { cursor: none; }
+  html.custom-cursor-active,
+  html.custom-cursor-active * {
+    cursor: none !important;
+  }
 }
 
 a {
   text-decoration: none;
 }
 
-/* CTA brutal editorial — square, uppercase, no pill */
+/* CTA brutal editorial — square, uppercase, no pill
+ * Callers: ServiziContent, PlinioAssistantChat, FermoDepositoClient, site-wide CTAs.
+ * User: "la pagina servizi ha delle cta total white sulle sezioni scure con testo bianco e non si vede nulla"
+ */
+/* T4 a11y: focus ring for brutal CTAs + index rows. User: chiusura GAP */
+a.brutal-cta-ink:focus-visible,
+.brutal-cta-ink:focus-visible,
+a.brutal-cta-paper:focus-visible,
+.brutal-cta-paper:focus-visible,
+a.service-index-item:focus-visible,
+.service-index-item:focus-visible {
+  outline: 2px solid #5E0ED7;
+  outline-offset: 3px;
+}
+
 a.brutal-cta-ink,
 .brutal-cta-ink {
   color: #f8fafc !important;
@@ -139,6 +173,20 @@ a.brutal-cta-ink,
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-weight: 700;
+}
+
+/* Light CTA on ink panels — ink text (do not combine with brutal-cta-ink) */
+a.brutal-cta-paper,
+.brutal-cta-paper {
+  color: #0b1120 !important;
+  border-radius: 0 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+a.brutal-cta-paper:hover,
+.brutal-cta-paper:hover {
+  color: #f8fafc !important;
 }
 
 /* Nav ghost flat: ink + alone paper (niente capsula) */

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import ReviewInvite from "@/components/ReviewInvite";
 import { BOOKING_SERVICE_OPTIONS, resolveClientBookingApiBase } from "@/lib/booking-api";
+import { company } from "@/lib/site-data";
 /* Callers: prenota UI. User: micro-copy recensioni su conferme prenota. */
 
 /* ------------------------------------------------------------------ */
@@ -762,7 +763,28 @@ export default function PublicBookingDrawer({
 
               {healthStatus === "error" && (
                 <div className="mx-6 mt-6 border border-red-700/25 bg-red-50 p-5 text-sm text-red-900 md:mx-8">
-                  {healthMessage}
+                  <p className="font-semibold">{healthMessage}</p>
+                  <p className="mt-1.5 text-xs text-red-900/80">
+                    Puoi comunque fissare l&apos;appuntamento subito su WhatsApp o al telefono:
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2.5">
+                    <a
+                      href={`https://wa.me/${company.whatsapp}?text=${encodeURIComponent(
+                        `Ciao AG SERVIZI, vorrei prenotare un appuntamento per: ${service || "consulenza"}${date ? ` il ${date}` : ""}${selectedTime ? ` alle ${formatSlotLabel(selectedTime)}` : ""}.`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center bg-[var(--ink)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[#5E0ED7]"
+                    >
+                      Prenota su WhatsApp →
+                    </a>
+                    <a
+                      href={`tel:${company.phone.replace(/\s+/g, "")}`}
+                      className="inline-flex items-center border border-red-900/25 bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-red-900 transition hover:border-red-900"
+                    >
+                      Chiama {company.phone}
+                    </a>
+                  </div>
                 </div>
               )}
 
@@ -1106,9 +1128,27 @@ export default function PublicBookingDrawer({
                               {submitStatus === "error" && submitMessage && (
                                 <div
                                   role="alert"
-                                  className="border border-red-700/25 bg-red-50 px-3 py-2.5 text-sm text-red-900"
+                                  className="border border-red-700/25 bg-red-50 px-4 py-3 text-sm text-red-900"
                                 >
-                                  {submitMessage}
+                                  <p className="font-semibold">{submitMessage}</p>
+                                  <div className="mt-2.5 flex flex-wrap gap-2">
+                                    <a
+                                      href={`https://wa.me/${company.whatsapp}?text=${encodeURIComponent(
+                                        `Ciao AG SERVIZI, vorrei prenotare un appuntamento:\n- Servizio: ${service}\n- Data: ${date}\n- Ora: ${selectedTime ? formatSlotLabel(selectedTime) : "da concordare"}\n- Nome: ${name || "-"}\n- Telefono: ${phone || "-"}${notes ? `\n- Note: ${notes}` : ""}`
+                                      )}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center bg-[var(--ink)] px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[#5E0ED7]"
+                                    >
+                                      Invia richiesta su WhatsApp →
+                                    </a>
+                                    <a
+                                      href={`tel:${company.phone.replace(/\s+/g, "")}`}
+                                      className="inline-flex items-center border border-red-900/25 bg-white px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-red-900 transition hover:border-red-900"
+                                    >
+                                      Chiama {company.phone}
+                                    </a>
+                                  </div>
                                 </div>
                               )}
                             </div>

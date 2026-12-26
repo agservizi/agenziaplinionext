@@ -28,14 +28,14 @@ npm run test:chat-coherence  # Test Plinio AI chat responses
 
 **Authentication has two separate portals:**
 - Client portal (`/area-clienti`): migrating to httpOnly cookie `ag_customer_session` (dual-read via `/auth/bridge` from legacy localStorage JWT). Auth helpers in `src/lib/client-portal-auth.ts` + `src/lib/auth/session.ts`. Middleware in `src/proxy.ts`.
-- Admin portal (`/area-admin`): httpOnly cookie `ag_staff_session` + legacy localStorage during cutover. RBAC: OPERATOR/ADMIN/SUPERADMIN.
-- Shop: Saleor Paper in `storefront/` + Saleor self-host NAS (`docker/saleor`, `docs/saleor-nas.md`). Home widget hides when catalog empty.
+- Admin portal (`/area-admin`): Keystatic CMS + httpOnly `ag_staff_session` + legacy localStorage cutover. RBAC: OPERATOR/ADMIN/SUPERADMIN.
+- Shop / Saleor: not shipped in this tree (ignore storefront/docker/saleor claims until present).
 
-**Architecture docs:** `docs/ARCHITECTURE.md`
+**Architecture docs:** `docs/ARCHITECTURE.md` (D1 — keep aligned with repo reality). Callers: agents/humans. User: "procedi alla chiusura dei GAP".
 
 **Service catalog pattern:** Each service category (phone, energy, digital, payment, logistics, web-agency) has a catalog file in `src/lib/` exporting typed arrays with slugs, descriptions, benefits, and required docs. These feed into dynamic route pages at `src/app/servizi/[category]/[slug]/page.tsx`.
 
-**Pricing engine:** Shipping, visure, and CAF/patronato have dynamic pricing stored in MySQL tables (`shipping_pricing_rules`, `visure_pricing_rules`, `caf_patronato_pricing_rules`) with admin CRUD via the admin portal. Public pricing is fetched client-side from the Express backend.
+**Pricing engine:** Shipping, visure, and CAF/patronato pricing in MySQL. Public via Express/Next; admin pricing CRUD not in current Keystatic area-admin (A7).
 
 **Payment flow:** Client selects service -> Stripe Checkout session created server-side (`src/lib/stripe-checkout.ts`) -> redirect to Stripe -> webhook/verify confirms payment -> request stored in `client_area_requests` with linked `client_area_payments` record.
 
