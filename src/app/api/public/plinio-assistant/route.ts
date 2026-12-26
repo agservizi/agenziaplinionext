@@ -67,7 +67,7 @@ async function callOpenAiCompatible(opts: {
       signal: controller.signal,
       body: JSON.stringify({
         model: opts.model,
-        max_tokens: 700,
+        max_tokens: 450,
         temperature: 0.35,
         top_p: 0.9,
         ...(opts.keepAlive ? { keep_alive: opts.keepAlive } : {}),
@@ -295,7 +295,8 @@ export async function POST(request: NextRequest) {
 
   const dynamicOffersContext = [gestiioEnergyBlock, gestiioTelecomBlock, telecomOfficialBlock]
     .filter(Boolean)
-    .join("\n\n");
+    .join("\n\n")
+    .slice(0, 1500);
   const telecomContext = dynamicOffersContext ? `\n\n${dynamicOffersContext}` : "";
 
   try {

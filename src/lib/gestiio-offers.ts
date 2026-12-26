@@ -83,9 +83,10 @@ export async function buildGestiioEnergyOffersBlock(): Promise<string> {
 
   if (energiaCache.offerte.length > 0) {
     lines.push("Offerte energia attive oggi:");
-    for (const o of energiaCache.offerte.slice(0, 30)) {
+    for (const o of energiaCache.offerte.slice(0, 10)) {
+      const desc = o.descrizione ? o.descrizione.slice(0, 70).trim() : "";
       lines.push(
-        `- [${o.gestore_nome || "Gestore"}] ${o.nome} (${o.commodity})${o.descrizione ? ` · ${o.descrizione}` : ""}`,
+        `- [${o.gestore_nome || "Gestore"}] ${o.nome} (${o.commodity})${desc ? ` · ${desc}` : ""}`,
       );
     }
   }
