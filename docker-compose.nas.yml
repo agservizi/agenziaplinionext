@@ -21,6 +21,7 @@ services:
       - "192.168.1.50:3016:3001"
 
   web:
+    image: ghcr.io/agservizi/agenziaplinionext:latest
     build:
       context: .
       dockerfile: Dockerfile

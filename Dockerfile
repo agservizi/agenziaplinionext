@@ -8,6 +8,7 @@ RUN npm ci --legacy-peer-deps
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN mkdir -p /app/content
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV DOCKER_STANDALONE=true
 RUN npm run build
