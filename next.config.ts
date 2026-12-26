@@ -3,10 +3,16 @@ import path from "node:path";
 
 const staticExportEnabled =
   String(process.env.NEXT_STATIC_EXPORT || "false").trim().toLowerCase() === "true";
+const dockerStandaloneEnabled =
+  String(process.env.DOCKER_STANDALONE || "false").trim().toLowerCase() === "true";
 const localPhpApiOrigin = process.env.LOCAL_PHP_API_ORIGIN || "http://localhost:8089";
 
 const nextConfig: NextConfig = {
-  ...(staticExportEnabled ? { output: "export" as const } : { output: "standalone" as const }),
+  ...(staticExportEnabled
+    ? { output: "export" as const }
+    : dockerStandaloneEnabled
+      ? { output: "standalone" as const }
+      : {}),
   trailingSlash: staticExportEnabled,
   serverExternalPackages: ["mysql2", "resend"],
   transpilePackages: [
