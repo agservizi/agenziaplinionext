@@ -282,6 +282,103 @@ export async function gestiioBrtTrack(tracking: string) {
   }>(`/brt/track?${qs.toString()}`);
 }
 
+export type GestiioSiteStatus = {
+  success?: boolean;
+  is_open: boolean;
+  active_closure?: {
+    id: number;
+    title: string;
+    type: string;
+    start_date: string;
+    end_date: string;
+    reopen_date?: string | null;
+    banner_text?: string | null;
+  } | null;
+  upcoming_closure?: {
+    id: number;
+    title: string;
+    start_date: string;
+    end_date: string;
+    reopen_date?: string | null;
+  } | null;
+  banner?: {
+    active: boolean;
+    is_currently_closed: boolean;
+    title: string;
+    text: string;
+    start_date: string;
+    end_date: string;
+    reopen_date: string;
+  } | null;
+  blocked_dates: string[];
+  area_clienti_config?: {
+    notice: string;
+    operator_chat_enabled: boolean;
+    modules: Record<string, boolean>;
+  };
+};
+
+export async function gestiioSiteStatus(): Promise<GestiioSiteStatus> {
+  return gestiioFetch<GestiioSiteStatus>("/site-status");
+}
+
+export async function gestiioChatHandoff(body: {
+  customer_name?: string;
+  customer_phone?: string;
+  customer_email?: string;
+  page_path?: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}) {
+  return gestiioFetch<{
+    success: boolean;
+    session_uuid: string;
+    status: string;
+    messages: Array<{
+      id: number;
+      sender_type: string;
+      sender_name?: string | null;
+      body: string;
+      created_at?: string | null;
+    }>;
+  }>("/chat/handoff", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function gestiioChatMessages(uuid: string, afterId = 0) {
+  const qs = afterId > 0 ? `?after_id=${afterId}` : "";
+  return gestiioFetch<{
+    success: boolean;
+    session_uuid: string;
+    status: string;
+    messages: Array<{
+      id: number;
+      sender_type: string;
+      sender_name?: string | null;
+      body: string;
+      created_at?: string | null;
+    }>;
+  }>(`/chat/${encodeURIComponent(uuid)}/messages${qs}`);
+}
+
+export async function gestiioSendChatMessage(uuid: string, body: string) {
+  return gestiioFetch<{
+    success: boolean;
+    status: string;
+    message: {
+      id: number;
+      sender_type: string;
+      sender_name?: string | null;
+      body: string;
+      created_at?: string | null;
+    };
+  }>(`/chat/${encodeURIComponent(uuid)}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}
+
 
 
 

@@ -61,6 +61,18 @@ export default function InChatBookingCard({
   const [notes, setNotes] = useState("");
   const [submitStatus, setSubmitStatus] = useState<"idle" | "loading" | "error">("idle");
   const [submitMessage, setSubmitMessage] = useState("");
+  const [blockedDates, setBlockedDates] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetch("/api/public/site-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.blocked_dates)) {
+          setBlockedDates(data.blocked_dates);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!date) return;
@@ -70,6 +82,15 @@ export default function InChatBookingCard({
         setSelectedTime("");
         setSlotStatus("error");
         setSlotMessage("La domenica siamo chiusi: scegli un altro giorno.");
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (blockedDates.includes(date)) {
+      const timer = window.setTimeout(() => {
+        setSlots([]);
+        setSelectedTime("");
+        setSlotStatus("error");
+        setSlotMessage("In questa data siamo chiusi per festività o ferie: scegli un altro giorno.");
       }, 0);
       return () => window.clearTimeout(timer);
     }

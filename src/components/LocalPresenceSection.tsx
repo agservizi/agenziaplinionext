@@ -65,9 +65,25 @@ function computeRomeStatus(now: Date): LiveStatus {
 
 export default function LocalPresenceSection() {
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const [closureOverride, setClosureOverride] = useState<LiveStatus | null>(null);
   const openingHours = getOpeningHours();
 
   useEffect(() => {
+    fetch("/api/public/site-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.active_closure) {
+          const reopen = data.active_closure.reopen_date
+            ? ` · Riapre il ${data.active_closure.reopen_date.split("-").reverse().join("/")}`
+            : "";
+          setClosureOverride({
+            isOpen: false,
+            label: `Chiuso · ${data.active_closure.title}${reopen}`,
+          });
+        }
+      })
+      .catch(() => {});
+
     const initialTimer = window.setTimeout(() => {
       setLiveStatus(computeRomeStatus(new Date()));
     }, 0);
@@ -80,6 +96,8 @@ export default function LocalPresenceSection() {
     };
   }, []);
 
+  const displayedStatus = closureOverride ?? liveStatus;
+
   return (
     <section className="border-t border-[var(--ink)]/12 bg-[var(--paper)] py-20 md:py-28">
       <Container>
@@ -90,20 +108,20 @@ export default function LocalPresenceSection() {
                 <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#5E0ED7]">
                   Dove siamo
                 </span>
-                {liveStatus ? (
+                {displayedStatus ? (
                   <span
                     className={`inline-flex items-center gap-2 border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
-                      liveStatus.isOpen
+                      displayedStatus.isOpen
                         ? "border-emerald-700/25 bg-emerald-50 text-emerald-800"
                         : "border-[var(--ink)]/15 bg-[var(--paper)] text-[var(--ink)]/75"
                     }`}
                   >
                     <span
                       className={`h-2 w-2 ${
-                        liveStatus.isOpen ? "bg-emerald-600" : "bg-[var(--ink)]/40"
+                        displayedStatus.isOpen ? "bg-emerald-600" : "bg-[var(--ink)]/40"
                       }`}
                     />
-                    {liveStatus.label}
+                    {displayedStatus.label}
                   </span>
                 ) : null}
               </div>

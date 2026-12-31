@@ -9,10 +9,19 @@ import { clientAreas } from "@/lib/client-area";
 export default function ClientAreaDashboard() {
   const reduceMotion = useReducedMotion() ?? false;
   const [name, setName] = useState("Cliente");
+  const [areaNotice, setAreaNotice] = useState("");
 
   useEffect(() => {
     const payload = readClientPortalTokenPayload();
     setName(payload?.fullName || payload?.username || "Cliente");
+    fetch("/api/public/site-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.area_clienti_config?.notice) {
+          setAreaNotice(String(data.area_clienti_config.notice));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   return (
@@ -42,6 +51,11 @@ export default function ClientAreaDashboard() {
           Apri una pratica, paga online se serve e segui lo stato senza passare in sede.
           Gestisci pratiche, documenti e pagamenti da qui.
         </motion.p>
+        {areaNotice ? (
+          <div className="mt-4 max-w-2xl border border-[#5E0ED7]/40 bg-[#5E0ED7]/8 px-4 py-3 text-sm font-medium text-[var(--ink)]">
+            {areaNotice}
+          </div>
+        ) : null}
       </section>
 
       <section className="grid gap-px bg-[var(--ink)]/10 sm:grid-cols-2 xl:grid-cols-3">

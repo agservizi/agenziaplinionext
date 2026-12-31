@@ -19,6 +19,7 @@ import {
   buildGestiioTelecomOffersBlock,
   detectEnergyQuery,
 } from "@/lib/gestiio-offers";
+import { gestiioSiteStatus } from "@/lib/gestiio-client-portal";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -212,8 +213,9 @@ Utente: "Quanto costa spedire un pacco da 5 kg?"
 Risposta: {"message":"Dipende dalle misure della scatola e da dove deve arrivare, così non ti dico una cifra sbagliata. Se vuoi mandami peso e dimensioni su WhatsApp al +39 377 379 8570 oppure passa in Via Plinio il Vecchio 72 e ti facciamo il preventivo al volo!","suggested_prompts":["Prenota un appuntamento","Dove siete?","Fermo deposito pacchi"],"handoff_recommended":false,"intent":"shipping_quote","intent_data":null}
 
 ## INTENT
-Se chiaro: book_appointment · check_bill · shipping_quote · support_ticket · whatsapp_handoff · service_info · verify_payment · recommend_service
+Se chiaro: book_appointment · check_bill · talk_to_operator · shipping_quote · support_ticket · whatsapp_handoff · service_info · verify_payment · recommend_service
 Usa "check_bill" ogni volta che il cliente chiede di controllare/analizzare una bolletta luce o gas o sapere se gli conviene cambiare offerta: in chat apparirà subito il calcolatore interattivo Ti Conviene.
+Usa "talk_to_operator" se il cliente chiede esplicitamente di parlare con un operatore o con una persona in carne e ossa.
 
 ## FORMATO — SOLO JSON valido
 {"message":"testo naturale senza markdown","suggested_prompts":["…","…"],"handoff_recommended":false,"intent":null,"intent_data":null}`;
@@ -293,11 +295,21 @@ export async function POST(request: NextRequest) {
       : Promise.resolve(""),
   ]);
 
+  const siteStatus = await Promise.race([
+    gestiioSiteStatus().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+  ]);
+  const closureNote = siteStatus?.active_closure
+    ? `\n\n[AVVISO SEDE: Oggi la sede è CHIUSA per "${siteStatus.active_closure.title}" dal ${siteStatus.active_closure.start_date} al ${siteStatus.active_closure.end_date}. Riapertura: ${siteStatus.active_closure.reopen_date || siteStatus.active_closure.end_date}. Comunicalo sempre con chiarezza se chiedono orari o se siamo aperti.]`
+    : siteStatus?.upcoming_closure
+      ? `\n\n[AVVISO CHIUSURA IMMINENTE: "${siteStatus.upcoming_closure.title}" dal ${siteStatus.upcoming_closure.start_date} al ${siteStatus.upcoming_closure.end_date}.]`
+      : "";
+
   const dynamicOffersContext = [gestiioEnergyBlock, gestiioTelecomBlock, telecomOfficialBlock]
     .filter(Boolean)
     .join("\n\n")
     .slice(0, 1500);
-  const telecomContext = dynamicOffersContext ? `\n\n${dynamicOffersContext}` : "";
+  const telecomContext = (dynamicOffersContext ? `\n\n${dynamicOffersContext}` : "") + closureNote;
 
   try {
     const { rawText } = await generateAssistantText([

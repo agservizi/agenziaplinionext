@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PlatformFooter from "@/components/PlatformFooter";
+import SiteClosureBanner from "@/components/SiteClosureBanner";
 import MotionProvider from "@/components/motion/MotionProvider";
 import ViewTransitionsShell from "@/components/motion/ViewTransitionsShell";
 import { clearClientPortalToken, readClientPortalTokenPayload } from "@/lib/client-portal-auth";
@@ -208,6 +209,7 @@ export default function AppShell({
     <ViewTransitionsShell>
       <MotionProvider>
         <div className="flex min-h-screen flex-col">
+          <SiteClosureBanner />
           <Header />
           <main id="main-content" className="relative z-10 flex-1 bg-[var(--paper)] text-[var(--ink)]">
             {children}

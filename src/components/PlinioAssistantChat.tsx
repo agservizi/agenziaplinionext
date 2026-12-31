@@ -208,6 +208,13 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
   const [bookingFlowOpen, setBookingFlowOpen] = useState(false);
   const [bookingInitialService, setBookingInitialService] = useState("Consulenza telefonia");
   const [tiConvieneFlowOpen, setTiConvieneFlowOpen] = useState(false);
+  const [operatorFormOpen, setOperatorFormOpen] = useState(false);
+  const [operatorSessionUuid, setOperatorSessionUuid] = useState<string | null>(null);
+  const [operatorLastMsgId, setOperatorLastMsgId] = useState(0);
+  const [operatorName, setOperatorName] = useState("");
+  const [operatorPhone, setOperatorPhone] = useState("");
+  const [operatorLoading, setOperatorLoading] = useState(false);
+  const [operatorError, setOperatorError] = useState("");
   const [, setTimestampTick] = useState(() => Date.now());
 
   const messagesViewportRef = useRef<HTMLDivElement | null>(null);
@@ -268,7 +275,53 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     const viewport = messagesViewportRef.current;
     if (!viewport) return;
     viewport.scrollTop = viewport.scrollHeight;
-  }, [open, messages, loading, bookingFlowOpen, tiConvieneFlowOpen]);
+  }, [open, messages, loading, bookingFlowOpen, tiConvieneFlowOpen, operatorFormOpen]);
+
+  useEffect(() => {
+    if (!open || !operatorSessionUuid) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/public/plinio-chat/${encodeURIComponent(operatorSessionUuid)}/messages?after_id=${operatorLastMsgId}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          status?: string;
+          messages?: Array<{ id: number; sender_type: string; sender_name?: string; body: string }>;
+        };
+        const incoming = Array.isArray(data.messages) ? data.messages : [];
+        if (incoming.length > 0 && !cancelled) {
+          const maxId = incoming.reduce((acc, m) => Math.max(acc, m.id), operatorLastMsgId);
+          setOperatorLastMsgId(maxId);
+          const toAdd = incoming
+            .filter((m) => m.sender_type === "operator" || m.sender_type === "system")
+            .map((m) =>
+              makeChatMessage(
+                "assistant",
+                m.sender_type === "operator"
+                  ? `${m.sender_name || "Operatore"}: ${m.body}`
+                  : m.body,
+              ),
+            );
+          if (toAdd.length > 0) {
+            setMessages((prev) => [...prev, ...toAdd]);
+          }
+        }
+        if (data.status === "closed" && !cancelled) {
+          setOperatorSessionUuid(null);
+        }
+      } catch {
+        /* ignore transient poll error */
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [open, operatorSessionUuid, operatorLastMsgId]);
 
   useEffect(() => {
     if (!open) return;
@@ -313,6 +366,32 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
 
     if (QUICK_PROMPT_POOL.length > 0) {
       setQuickPromptOffset((prev) => (prev + 1) % QUICK_PROMPT_POOL.length);
+    }
+
+    if (operatorSessionUuid) {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/public/plinio-chat/${encodeURIComponent(operatorSessionUuid)}/messages`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ body: trimmed }),
+          },
+        );
+        const d = await res.json().catch(() => ({}));
+        if (d?.message?.id) {
+          setOperatorLastMsgId((prev) => Math.max(prev, Number(d.message.id)));
+        }
+      } catch {
+        setMessages((prev) => [
+          ...prev,
+          makeChatMessage("assistant", "Errore nell'invio all'operatore. Riprova o scrivici su WhatsApp."),
+        ]);
+      } finally {
+        setLoading(false);
+      }
+      return;
     }
 
     setLoading(true);
@@ -368,11 +447,17 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
 
       if (payload.intent === "book_appointment") {
         setTiConvieneFlowOpen(false);
+        setOperatorFormOpen(false);
         setBookingInitialService(inferBookingServiceFromContext(nextMessages, reply));
         setBookingFlowOpen(true);
       } else if (payload.intent === "check_bill") {
         setBookingFlowOpen(false);
+        setOperatorFormOpen(false);
         setTiConvieneFlowOpen(true);
+      } else if (payload.intent === "talk_to_operator") {
+        setBookingFlowOpen(false);
+        setTiConvieneFlowOpen(false);
+        setOperatorFormOpen(true);
       }
 
       setMessages((prev) => [...prev, makeChatMessage("assistant", reply)]);
@@ -407,6 +492,9 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
     setHandoffData(null);
     setBookingFlowOpen(false);
     setTiConvieneFlowOpen(false);
+    setOperatorFormOpen(false);
+    setOperatorSessionUuid(null);
+    setOperatorLastMsgId(0);
   }
 
   function formatConfirmedBookingDate(iso: string) {
@@ -496,6 +584,17 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBookingFlowOpen(false);
+                    setTiConvieneFlowOpen(false);
+                    setOperatorFormOpen((v) => !v);
+                  }}
+                  className="border border-white/25 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white/85 transition hover:border-white hover:bg-white hover:text-[#5E0ED7]"
+                >
+                  {operatorSessionUuid ? "Operatore LIVE" : "Operatore"}
+                </button>
                 <button
                   type="button"
                   onClick={onClearChat}
@@ -625,6 +724,95 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                     </a>
                   </div>
                 </motion.div>
+              ) : null}
+
+              {operatorFormOpen && !operatorSessionUuid ? (
+                <div className="border border-[#5E0ED7] bg-white p-4 text-[var(--ink)]">
+                  <div className="flex items-start justify-between gap-2 border-b border-[var(--ink)]/10 pb-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#5E0ED7]">
+                        Parla con un operatore
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold">
+                        Trasferiamo questa chat allo sportello su Gestiio
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOperatorFormOpen(false)}
+                      className="border border-[var(--ink)]/20 px-2 py-1 text-[10px] font-bold uppercase"
+                    >
+                      Chiudi
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={operatorName}
+                      onChange={(e) => setOperatorName(e.target.value)}
+                      placeholder="Il tuo nome"
+                      className="border border-[var(--ink)]/25 bg-[var(--paper)] px-2.5 py-2 text-xs"
+                    />
+                    <input
+                      type="tel"
+                      value={operatorPhone}
+                      onChange={(e) => setOperatorPhone(e.target.value)}
+                      placeholder="Telefono / WhatsApp"
+                      className="border border-[var(--ink)]/25 bg-[var(--paper)] px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                  {operatorError ? (
+                    <p className="mt-2 text-xs text-red-700">{operatorError}</p>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={operatorLoading}
+                    onClick={async () => {
+                      setOperatorError("");
+                      setOperatorLoading(true);
+                      try {
+                        const res = await fetch("/api/public/plinio-chat/handoff", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            customer_name: operatorName || "Visitatore sito",
+                            customer_phone: operatorPhone || undefined,
+                            page_path: pathname,
+                            history: messages.slice(-12).map((m) => ({
+                              role: m.role,
+                              content: m.content,
+                            })),
+                          }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data?.session_uuid) {
+                          throw new Error(data?.message || "Operatore non disponibile ora.");
+                        }
+                        const msgs = Array.isArray(data.messages) ? data.messages : [];
+                        const maxId = msgs.reduce((acc: number, m: { id?: number }) => Math.max(acc, Number(m.id || 0)), 0);
+                        setOperatorLastMsgId(maxId);
+                        setOperatorSessionUuid(String(data.session_uuid));
+                        setOperatorFormOpen(false);
+                        setMessages((prev) => [
+                          ...prev,
+                          makeChatMessage(
+                            "assistant",
+                            "Ti ho collegato con lo sportello! Scrivi pure qui sotto: appena un operatore risponde da Gestiio vedrai il messaggio in questa chat.",
+                          ),
+                        ]);
+                      } catch (err) {
+                        setOperatorError(
+                          err instanceof Error ? err.message : "Errore collegamento operatore.",
+                        );
+                      } finally {
+                        setOperatorLoading(false);
+                      }
+                    }}
+                    className="mt-3 w-full bg-[#5E0ED7] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-white hover:bg-[#4c0ab3] disabled:opacity-60"
+                  >
+                    {operatorLoading ? "Collegamento..." : "Avvia chat con operatore"}
+                  </button>
+                </div>
               ) : null}
 
               {tiConvieneFlowOpen ? (
