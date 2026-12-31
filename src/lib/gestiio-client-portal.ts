@@ -311,6 +311,13 @@ export type GestiioSiteStatus = {
     reopen_date: string;
   } | null;
   blocked_dates: string[];
+  weekly_hours?: Array<{
+    day: string;
+    dow: number;
+    morning: string;
+    afternoon: string;
+    closed: boolean;
+  }>;
   area_clienti_config?: {
     notice: string;
     operator_chat_enabled: boolean;

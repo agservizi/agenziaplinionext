@@ -215,6 +215,18 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
   const [operatorPhone, setOperatorPhone] = useState("");
   const [operatorLoading, setOperatorLoading] = useState(false);
   const [operatorError, setOperatorError] = useState("");
+  const [operatorChatEnabled, setOperatorChatEnabled] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/public/site-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (typeof data?.area_clienti_config?.operator_chat_enabled === "boolean") {
+          setOperatorChatEnabled(data.area_clienti_config.operator_chat_enabled);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [, setTimestampTick] = useState(() => Date.now());
 
   const messagesViewportRef = useRef<HTMLDivElement | null>(null);
@@ -584,17 +596,19 @@ export default function PlinioAssistantChat({ pathname }: PlinioAssistantChatPro
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBookingFlowOpen(false);
-                    setTiConvieneFlowOpen(false);
-                    setOperatorFormOpen((v) => !v);
-                  }}
-                  className="border border-white/25 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white/85 transition hover:border-white hover:bg-white hover:text-[#5E0ED7]"
-                >
-                  {operatorSessionUuid ? "Operatore LIVE" : "Operatore"}
-                </button>
+                {operatorChatEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookingFlowOpen(false);
+                      setTiConvieneFlowOpen(false);
+                      setOperatorFormOpen((v) => !v);
+                    }}
+                    className="border border-white/25 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white/85 transition hover:border-white hover:bg-white hover:text-[#5E0ED7]"
+                  >
+                    {operatorSessionUuid ? "Operatore LIVE" : "Operatore"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={onClearChat}

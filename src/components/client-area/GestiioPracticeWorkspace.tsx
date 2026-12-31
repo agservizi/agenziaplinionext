@@ -20,6 +20,7 @@ type PracticeRow = {
   service_slug: string;
   status: string;
   payment_status: string;
+  admin_note?: string | null;
   created_at?: string | null;
 };
 
@@ -400,6 +401,12 @@ export default function GestiioPracticeWorkspace({
                   <p className="mt-1 text-sm text-[var(--ink)]/70">
                     {p.uuid.slice(0, 8)}… · pagamento {p.payment_status}
                   </p>
+                  {p.admin_note ? (
+                    <p className="mt-2 border-l-2 border-[#5E0ED7] bg-[#5E0ED7]/5 px-2.5 py-1.5 text-xs text-[var(--ink)]">
+                      <span className="font-bold text-[#5E0ED7]">Nota sede: </span>
+                      {p.admin_note}
+                    </p>
+                  ) : null}
                   {p.created_at && (
                     <p className="mt-1 text-[11px] text-[var(--ink)]/40">
                       {new Date(p.created_at).toLocaleString("it-IT")}

@@ -10,6 +10,7 @@ export default function ClientAreaDashboard() {
   const reduceMotion = useReducedMotion() ?? false;
   const [name, setName] = useState("Cliente");
   const [areaNotice, setAreaNotice] = useState("");
+  const [moduleToggles, setModuleToggles] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const payload = readClientPortalTokenPayload();
@@ -20,9 +21,17 @@ export default function ClientAreaDashboard() {
         if (data?.area_clienti_config?.notice) {
           setAreaNotice(String(data.area_clienti_config.notice));
         }
+        if (data?.area_clienti_config?.modules && typeof data.area_clienti_config.modules === "object") {
+          setModuleToggles(data.area_clienti_config.modules as Record<string, boolean>);
+        }
       })
       .catch(() => {});
   }, []);
+
+  const visibleAreas = clientAreas.filter((area) => {
+    const key = area.key.replace(/-/g, "_");
+    return moduleToggles[key] !== false;
+  });
 
   return (
     <div className="bg-[var(--paper)] text-[var(--ink)]">
@@ -59,7 +68,7 @@ export default function ClientAreaDashboard() {
       </section>
 
       <section className="grid gap-px bg-[var(--ink)]/10 sm:grid-cols-2 xl:grid-cols-3">
-        {clientAreas.map((area, index) => (
+        {visibleAreas.map((area, index) => (
           <motion.div
             key={area.key}
             initial={reduceMotion ? false : { opacity: 0, y: 12 }}

@@ -63,15 +63,40 @@ function computeRomeStatus(now: Date): LiveStatus {
   return { isOpen: false, label: "Chiuso — Riapre domani alle 08:45" };
 }
 
+type WeeklyHourRow = {
+  day: string;
+  dow: number;
+  morning: string;
+  afternoon: string;
+  closed: boolean;
+};
+
 export default function LocalPresenceSection() {
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
   const [closureOverride, setClosureOverride] = useState<LiveStatus | null>(null);
-  const openingHours = getOpeningHours();
+  const [remoteHours, setRemoteHours] = useState<WeeklyHourRow[] | null>(null);
+  const openingHours = remoteHours
+    ? remoteHours.map((r) => ({
+        day: r.day,
+        hours: r.closed
+          ? "Chiuso"
+          : [r.morning, r.afternoon].filter(Boolean).join(" / ") || "Chiuso",
+      }))
+    : getOpeningHours();
 
   useEffect(() => {
     fetch("/api/public/site-status")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        if (Array.isArray(data?.weekly_hours) && data.weekly_hours.length > 0) {
+          setRemoteHours(data.weekly_hours as WeeklyHourRow[]);
+        }
+        if (typeof data?.is_open === "boolean" && !data?.active_closure) {
+          setLiveStatus({
+            isOpen: data.is_open,
+            label: data.is_open ? "Aperto ora" : "Chiuso ora",
+          });
+        }
         if (data?.active_closure) {
           const reopen = data.active_closure.reopen_date
             ? ` · Riapre il ${data.active_closure.reopen_date.split("-").reverse().join("/")}`
