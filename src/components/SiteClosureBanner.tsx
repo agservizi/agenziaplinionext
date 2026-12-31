@@ -29,7 +29,7 @@ export default function SiteClosureBanner() {
   return (
     <div
       role="status"
-      className="relative z-40 border-b border-white/15 bg-[#5E0ED7] px-4 py-2 text-center text-xs font-medium text-white"
+      className="fixed top-[57px] right-0 left-0 z-20 border-b border-white/15 bg-[#5E0ED7] px-4 py-2 text-center text-xs font-medium text-white shadow-sm sm:top-[65px] xl:top-[73px]"
     >
       <span>{banner.text}</span>
       <button
